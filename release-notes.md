@@ -22,6 +22,7 @@
 
 ### Internal
 
+* ⬆ Bump the github-actions group with 3 updates. PR [#2536](https://github.com/fastapi/full-stack-fastapi-template/pull/2536) by [@dependabot[bot]](https://github.com/apps/dependabot).
 * ⬆ Bump pre-commit hooks. PR [#2540](https://github.com/fastapi/full-stack-fastapi-template/pull/2540) by [@pr-submit[bot]](https://github.com/apps/pr-submit).
 * 🔒️ Generate GH actions workflow lockfile and bump Zizmor. PR [#2530](https://github.com/fastapi/full-stack-fastapi-template/pull/2530) by [@YuriiMotov](https://github.com/YuriiMotov).
 * ⬆ Bump dnspython from 2.9.0 to 2.9.2. PR [#2529](https://github.com/fastapi/full-stack-fastapi-template/pull/2529) by [@dependabot[bot]](https://github.com/apps/dependabot).
