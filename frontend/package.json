@@ -50,7 +50,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@hey-api/openapi-ts": "0.97.3",
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.65.1",
     "@tanstack/router-devtools": "^1.167.4",
     "@tanstack/router-plugin": "^1.169.0",
     "@types/node": "^26.6.11",
