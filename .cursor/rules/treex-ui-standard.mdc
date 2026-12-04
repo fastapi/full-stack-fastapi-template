@@ -7,10 +7,10 @@ alwaysApply: true
 # Sistema de Diseño Oficial — TreeX & iBistro (HeroUI)
 
 ## 1. Tokens de Color y Superficies
-Tema oscuro de HeroUI, sin paleta vibrante. Base de espaciado `0.25rem`. Densidad y radios en `1.00` (`--radius: 0.5rem`, `--field-radius` igual al radio general). Botones de ícono: `rounded-full`.
+Tema oscuro de HeroUI, sin paleta vibrante. Base de espaciado `0.25rem`. Densidad y radios en `1.00` (`--radius: 0.5rem`, `--field-radius` igual al radio general). Botones de ícono: `rounded-full`. Fuente de verdad: `frontend/src/index.css`.
 * **Fondo Base (Canvas):** `#060604` (`bg-background`).
 * **Superficie Nivel 1 (Cards, Tablas, Modales):** `--background-secondary`, mezcla 96% background / 4% foreground (`bg-background-secondary`), borde `border border-zinc-800/80` y radio `rounded-2xl`.
-* **Superficie Nivel 2 (Inputs, Selects, Celdas activas, Sub-tarjetas):** `--background-tertiary`, mezcla 92% background / 8% foreground (`bg-background-tertiary`). Controles HeroUI usan `variant="secondary"`.
+* **Superficie Nivel 2 (Inputs, Selects, Celdas activas, Sub-tarjetas):** `--background-tertiary`, mezcla 92% background / 8% foreground (`bg-background-tertiary`). Controles HeroUI usan `variant="secondary"` vía `@/ui/controls`.
 * **Acción neutra:** `#282725` (`bg-default`).
 * **Acento Primario de Marca (iBistro):** `#FACC15` (`bg-accent`) con texto `#060604` (`text-accent-foreground`, `font-semibold`) para botones principales (`+ Nuevo`, `Guardar`). El suave es el acento al 12%.
 * **Colores Semánticos para Gráficas y Estados:**
@@ -36,22 +36,24 @@ Toda vista nueva usa **`@gravity-ui/icons`**. No usar `lucide-react`. El trazo e
 * **Topbar (`h-16`):**
   * Izquierda: Toggle de sidebar + Input de búsqueda global (`color="secondary"`, `rounded-xl`, `w-72`).
   * Derecha: Botones circulares (`w-10 h-10 rounded-full bg-zinc-900 border border-zinc-800`) para Notificaciones (con `Badge` numérico en esquina superior derecha) y accesos rápidos, seguidos del selector de negocio/perfil.
-* **Contenedores de Contenido:**
-  * Dashboards, Calendarios y Tablas: `<div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">`.
-  * Formularios y Configuración (`/settings`): `<div className="w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">`.
+* **Contenedores de Contenido (aplicado):**
+  * Default boxed (listados, formularios, settings): `mx-auto w-[70%] px-4 py-8 sm:px-6 space-y-6`.
+  * Implementado en `DataTableCard` (`frameClassName` / `boxed`) y `SettingsSectionForm` (`widthClassName = "w-[70%]"`). Solo override con otra clase cuando la vista lo requiera — no uses `max-w-5xl` / `max-w-6xl` / `max-w-7xl` como estándar.
 
 ## 4. Arquetipos Obligatorios por Tipo de Vista
 1. **Dashboards:**
    * Usar **Hero KPI Card** superior con saludo, resumen en texto y mini-gráficas *sparkline* + panel lateral de alertas rápidas.
    * Tarjetas KPI con ícono cuadrado redondeado (`w-10 h-10 rounded-xl`) en la esquina superior derecha, cifra grande y `Chip` de tendencia (`↗ +12.5%`).
    * Gráficas interactivas dentro de `Card` con selector de rango (`7D`, `30D`, `90D`, `12M`) y tooltips oscuros (`bg-zinc-900 border-zinc-800`).
-2. **Tablas (`Table` HeroUI):**
-   * Barra superior dentro de la `Card`: Buscador a la izquierda (`max-w-xs`), botones de filtro/exportar a la derecha.
+2. **Tablas (`DataTableCard` + `Table` HeroUI):**
+   * Cabecera de vista: título `text-5xl font-bold leading-none text-white`, descripción `text-base text-zinc-400`, CTA `+ Nuevo` `rounded-full bg-accent text-accent-foreground`.
+   * Barra superior dentro de la `Card`: buscador a la izquierda (`Input` secondary + `Magnifier`, ancho ~`sm:w-[30%]`), selector de registros y `Exportar` a la derecha.
    * Columnas principales con doble línea: Título (`text-base font-semibold text-white`) + Subtítulo (`text-sm text-zinc-400`).
-   * Estados con `<Chip variant="flat" startContent={<span className="w-1.5 h-1.5 rounded-full bg-current" />}>Activo</Chip>`.
-   * Paginación numerada limpia en el footer de la tarjeta (`Showing X–Y of Z` a la izquierda, botones de página a la derecha).
+   * Estados con `Switch` + `Chip` / status pill semántico (`Activo`).
+   * Paginación en el footer: `Mostrando X–Y de Z` a la izquierda, botones de página a la derecha.
 3. **Calendarios:**
    * Grid asimétrico: Panel lateral izquierdo (`w-72 shrink-0`) con mini-calendario, filtros por tipo de evento (`Checkbox` con indicador de color) y lista `Upcoming` con borde izquierdo de color; panel derecho con cuadrícula mensual/semanal/agenda.
-4. **Formularios (Estilo Nuna `/settings`):**
-   * Secciones divididas en 2 columnas (`lg:col-span-4` título/descripción de sección; `lg:col-span-8` campos alineados horizontalmente con `size="lg"` y `color="secondary"`).
-   * Toda subida de archivos usa `DropZone` con preview y botón `Restablecer`.
+4. **Formularios (Estilo Nuna vía `SettingsSectionForm`):**
+   * `SettingsSectionForm`: header card con ícono circular `bg-accent`, título `text-5xl`, subtítulo, `Restablecer` y CTA.
+   * `SettingsSection`: `lg:grid-cols-12` — columna izquierda `lg:col-span-4` con título de sección **`text-4xl font-semibold`** + descripción `text-sm text-zinc-400`; derecha `lg:col-span-8` con `SettingsField` (label `sm:col-span-4`, control `sm:col-span-8`, inputs `variant="secondary"` vía `@/ui/controls`).
+   * Subidas de archivo: patrón **custom DropZone** (`LogoDropZone` / equivalente): `Card` o zona dashed, input file oculto, preview thumbnail y acciones `Restablecer` / `Quitar`. No usar el componente HeroUI `DropZone` ni mostrar el botón nativo de archivo.

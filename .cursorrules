@@ -3,8 +3,8 @@
 ## Project Identity & Domain
 - Product: **iBistro** (`https://ibistro.mx`) — Multi-Tenant Catering & Restaurant Operations SaaS + WhatsApp Concierge Marketplace.
 - Ecosystem: Part of TreeX software suite, integrated with **Nuna** for Identity (OAuth2 RS256/JWKS) and SaaS Billing ($580 MXN regular / $399 MXN promo 3 months / 7-day free trial).
-- Stack: Python 3.12+, FastAPI, SQLModel (SQLAlchemy 2.0 Async), PostgreSQL 16, Redis 7, Celery, Jinja2 + HTMX + Alpine.js + Tailwind CSS.
-- UI Aesthetic: Minimalist dark-mode high-tech (`#09090B` background, `#18181B` cards, `#FFC72C` electric yellow primary accent, `#FEDD62` hover).
+- Stack: Python 3.12+, FastAPI, SQLModel (SQLAlchemy 2.0 Async), PostgreSQL 16, Redis 7, Celery; dashboard UI is **React + HeroUI + Vite + Tailwind CSS** (`frontend/`, served at `/dashboard/`); Jinja2 + HTMX remain for public micro-landing (`/c/{slug}`) and selected server-rendered surfaces.
+- UI Aesthetic: TreeX/HeroUI dark mode — canvas `#060604` (`bg-background`), cards `bg-background-secondary` with `border-zinc-800/80`, primary accent `#FACC15` (`bg-accent`) with dark text `#060604` (`text-accent-foreground`). Full design rules: `.cursor/rules/treex-ui-standard.mdc` + `.cursor/rules/heroui-design-system.mdc`.
 - Language Rule: All source code, database models, variables, routes, and technical comments MUST be in **English**. All user-facing UI labels, PDFs, validation messages, and WhatsApp Concierge messages MUST be in **natural Mexican Spanish**.
 
 ## Critical Architectural Laws
@@ -17,5 +17,5 @@
    - If `tenant.has_active_plan == False` (trial expired or payment failed in Nuna): block dashboard write operations, disable public micro-landing (`/c/{slug}`), and exclude tenant from WhatsApp Concierge routing.
 4. **No Payment Intermediation:** Catering clients pay providers directly (Cash / SPEI transfer / provider's external terminal). iBistro never processes client funds; it displays provider transfer instructions, accepts receipt uploads, and tracks payment status.
 5. **E.164 Phone Standard:** Normalize and validate all phone numbers in strict E.164 format (`+5213312345678`) and generate `wa.me` links without `+` (`https://wa.me/5213312345678?text=...`).
-6. **API-First + HTMX:** Business logic lives strictly in `app/services/`. Routes in `/api/v1/` expose clean JSON endpoints (consumed by WhatsApp Concierge and future Alexa/POS integrations), while `/dashboard/` and `/c/` render Jinja2 + HTMX templates calling the exact same services.
+6. **API-First + Shared Services:** Business logic lives strictly in `app/services/`. Routes in `/api/v1/` expose clean JSON endpoints (consumed by WhatsApp Concierge and future Alexa/POS integrations). The React dashboard at `/dashboard/` and public surfaces call the same services — do not duplicate business rules in the frontend.
 7. **Mock Mode for Fast Local Dev:** Support `MOCK_MODE=True` in `.env` to simulate Nuna OAuth/JWKS and Meta WhatsApp Cloud API locally without external network calls.
