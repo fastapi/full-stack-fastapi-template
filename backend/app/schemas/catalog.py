@@ -22,7 +22,18 @@ class RecipeItemRead(BaseModel):
     ingredient_id: UUID | None
     sub_recipe_id: UUID | None
     label: str
+    unit: str | None = None
     net_qty_per_portion: float
+    gross_qty: float | None = None
+
+
+class RecipePreview(BaseModel):
+    cost_per_portion: Decimal | None
+    cost_note: str | None = None
+
+
+class RecipePreviewIn(BaseModel):
+    items: list[RecipeItemIn] = Field(default_factory=list)
 
 
 class RecipeIn(BaseModel):
@@ -92,6 +103,7 @@ class PackageIn(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str = ""
     photo_url: str | None = None
+    gallery_images: list[str] = Field(default_factory=list)
     base_price_per_guest: Decimal
     min_guests: int = Field(ge=1)
     is_active: bool = True
@@ -102,6 +114,7 @@ class PackageUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
     photo_url: str | None = None
+    gallery_images: list[str] | None = None
     base_price_per_guest: Decimal | None = None
     min_guests: int | None = Field(default=None, ge=1)
     is_active: bool | None = None
@@ -114,6 +127,7 @@ class PackageRead(BaseModel):
     name: str
     description: str
     photo_url: str | None
+    gallery_images: list[str] = Field(default_factory=list)
     base_price_per_guest: Decimal
     min_guests: int
     is_active: bool
@@ -127,6 +141,7 @@ class ExtraIn(BaseModel):
     unit_price: Decimal
     pricing_type: PricingType
     is_active: bool = True
+    category_ids: list[UUID] = Field(default_factory=list)
 
 
 class ExtraUpdate(BaseModel):
@@ -138,6 +153,7 @@ class ExtraUpdate(BaseModel):
     is_active: bool | None = None
     clear_ingredient: bool = False
     clear_recipe: bool = False
+    category_ids: list[UUID] | None = None
 
 
 class ExtraRead(BaseModel):
@@ -149,6 +165,8 @@ class ExtraRead(BaseModel):
     unit_price: Decimal
     pricing_type: PricingType
     is_active: bool
+    category_ids: list[UUID] = Field(default_factory=list)
+    category_names: list[str] = Field(default_factory=list)
 
 
 class QuoteExtraIn(BaseModel):
@@ -181,6 +199,10 @@ class CategoryRead(BaseModel):
     id: UUID
     name: str
     slug: str
+
+
+class MenuPhotoRead(BaseModel):
+    url: str
 
 
 class MenuScreen(BaseModel):

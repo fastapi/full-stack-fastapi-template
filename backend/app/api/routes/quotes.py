@@ -2,14 +2,30 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks, Body, status
 from starlette.responses import Response
 
 from app.api.deps import CurrentActiveTenant, SessionDep
-from app.schemas.quotes import QuoteAdjustIn, QuoteDetail
+from app.models.enums import LeadSource
+from app.schemas.quotes import PublicQuoteIn, QuoteAdjustIn, QuoteDetail, ScheduleChoice
 from app.services import quoting
 
 router = APIRouter(prefix="/quotes", tags=["quotes"])
+
+
+@router.post("", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
+async def create_quote(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    data: PublicQuoteIn,
+    tasks: BackgroundTasks,
+) -> QuoteDetail:
+    created = await quoting.submit_quote_for_tenant(
+        session, tenant, data, LeadSource.MANUAL_DASHBOARD, tasks
+    )
+    detail = await quoting.get_quote(session, tenant.id, created.id)
+    await session.commit()
+    return detail
 
 
 @router.get("", response_model=list[QuoteDetail])
@@ -32,8 +48,21 @@ async def adjust_quote(
     tenant: CurrentActiveTenant,
     quote_id: UUID,
     data: QuoteAdjustIn,
+    tasks: BackgroundTasks,
 ) -> QuoteDetail:
-    updated = await quoting.adjust_quote(session, tenant, quote_id, data)
+    updated = await quoting.adjust_quote(session, tenant, quote_id, data, tasks)
+    await session.commit()
+    return updated
+
+
+@router.patch("/{quote_id}/schedule", response_model=QuoteDetail)
+async def reschedule_quote(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    quote_id: UUID,
+    data: ScheduleChoice,
+) -> QuoteDetail:
+    updated = await quoting.reschedule_quote(session, tenant, quote_id, data)
     await session.commit()
     return updated
 
@@ -52,10 +81,23 @@ async def quote_pdf(
     )
 
 
-@router.post("/{quote_id}/convert", response_model=QuoteDetail)
-async def convert_quote(
+@router.post("/{quote_id}/approve", response_model=QuoteDetail)
+async def approve_quote(
     session: SessionDep, tenant: CurrentActiveTenant, quote_id: UUID
 ) -> QuoteDetail:
-    updated = await quoting.convert_quote(session, tenant, quote_id)
+    updated = await quoting.approve_quote(session, tenant, quote_id)
+    await session.commit()
+    return updated
+
+
+@router.post("/{quote_id}/convert", response_model=QuoteDetail)
+async def convert_quote(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    quote_id: UUID,
+    tasks: BackgroundTasks,
+    data: ScheduleChoice | None = Body(default=None),
+) -> QuoteDetail:
+    updated = await quoting.convert_quote(session, tenant, quote_id, data, tasks)
     await session.commit()
     return updated

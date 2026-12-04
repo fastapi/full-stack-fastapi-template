@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
 from fastapi.encoders import jsonable_encoder
 from starlette.responses import JSONResponse, Response
 
@@ -56,8 +56,8 @@ async def public_slots(
     status_code=status.HTTP_201_CREATED,
 )
 async def public_quote(
-    session: SessionDep, slug: str, data: PublicQuoteIn
+    session: SessionDep, slug: str, data: PublicQuoteIn, tasks: BackgroundTasks
 ) -> PublicQuoteOut:
-    created = await quoting.submit_public_quote(session, slug, data)
+    created = await quoting.submit_public_quote(session, slug, data, tasks)
     await session.commit()
     return created

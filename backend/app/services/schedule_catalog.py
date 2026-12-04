@@ -3,7 +3,7 @@
 from datetime import time
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -12,6 +12,7 @@ from app.models.tenant import ServiceScheduleSlot, TenantPhoto
 from app.schemas.quotes import PhotoIn, PhotoRead, SlotIn, SlotRead, ZoneIn, ZoneRead
 from app.services.availability import day_name, slot_label, tenant_slots
 from app.services.catalog_common import clean_money, clean_name, clean_optional, owned
+from app.services.menu_photos import delete_upload, save_gallery_photo
 
 
 def parse_clock(value: str) -> time:
@@ -34,12 +35,15 @@ def parse_day(value: int) -> int:
     return value
 
 
+STORE_GALLERY_LIMIT = 7
+
+
 def clean_photo_url(value: str) -> str:
     cleaned = value.strip()
-    if not cleaned.startswith(("http://", "https://")):
+    if not cleaned.startswith(("http://", "https://", "/uploads/")):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="La foto debe ser una URL http o https",
+            detail="La foto debe ser una URL http, https o /uploads/...",
         )
     if len(cleaned) > 2048:
         raise HTTPException(
@@ -85,6 +89,32 @@ async def create_slot(session: AsyncSession, tenant_id: UUID, data: SlotIn) -> S
     return slot_read(row)
 
 
+async def update_slot(
+    session: AsyncSession, tenant_id: UUID, slot_id: UUID, data: SlotIn
+) -> SlotRead:
+    row = await owned(
+        session,
+        ServiceScheduleSlot,
+        slot_id,
+        tenant_id,
+        "No se encontró el horario",
+    )
+    start = parse_clock(data.start_time)
+    end = parse_clock(data.end_time)
+    if end <= start:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="La hora de fin debe ser posterior a la de inicio",
+        )
+    row.day_of_week = parse_day(data.day_of_week)
+    row.start_time = start
+    row.end_time = end
+    row.is_active = data.is_active
+    session.add(row)
+    await session.flush()
+    return slot_read(row)
+
+
 async def delete_slot(session: AsyncSession, tenant_id: UUID, slot_id: UUID) -> None:
     row = await owned(
         session,
@@ -118,6 +148,13 @@ async def list_photos(session: AsyncSession, tenant_id: UUID) -> list[PhotoRead]
     ]
 
 
+async def _photo_count(session: AsyncSession, tenant_id: UUID) -> int:
+    result = await session.exec(
+        select(TenantPhoto).where(TenantPhoto.tenant_id == tenant_id)
+    )
+    return len(list(result.all()))
+
+
 async def create_photo(
     session: AsyncSession, tenant_id: UUID, data: PhotoIn
 ) -> PhotoRead:
@@ -125,6 +162,11 @@ async def create_photo(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El orden de la foto no puede ser negativo",
+        )
+    if await _photo_count(session, tenant_id) >= STORE_GALLERY_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"La galería de la tienda admite máximo {STORE_GALLERY_LIMIT} fotos",
         )
     row = TenantPhoto(
         tenant_id=tenant_id,
@@ -142,10 +184,37 @@ async def create_photo(
     )
 
 
+async def upload_photo(
+    session: AsyncSession, tenant_id: UUID, upload: UploadFile
+) -> PhotoRead:
+    count = await _photo_count(session, tenant_id)
+    if count >= STORE_GALLERY_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"La galería de la tienda admite máximo {STORE_GALLERY_LIMIT} fotos",
+        )
+    url = await save_gallery_photo(tenant_id, upload, folder_name="gallery")
+    row = TenantPhoto(
+        tenant_id=tenant_id,
+        image_url=url,
+        caption=None,
+        display_order=count,
+    )
+    session.add(row)
+    await session.flush()
+    return PhotoRead(
+        id=row.id,
+        image_url=row.image_url,
+        caption=row.caption,
+        display_order=row.display_order,
+    )
+
+
 async def delete_photo(session: AsyncSession, tenant_id: UUID, photo_id: UUID) -> None:
     row = await owned(
         session, TenantPhoto, photo_id, tenant_id, "No se encontró la foto"
     )
+    delete_upload(row.image_url)
     await session.delete(row)
 
 

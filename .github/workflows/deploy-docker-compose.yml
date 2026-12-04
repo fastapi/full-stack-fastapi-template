@@ -2,12 +2,21 @@ name: Deploy with Docker Compose
 
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Deploy target
+        required: true
+        type: choice
+        options:
+          - production
+          - test
+        default: production
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-docker-compose
+  group: deploy-docker-compose-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
@@ -17,8 +26,8 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 30
     env:
-      DOMAIN: ${{ vars.DOMAIN }}
-      STACK_NAME: ${{ vars.STACK_NAME }}
+      DOMAIN: ${{ inputs.environment == 'test' && 'ibistro.test.treex.com.mx' || vars.DOMAIN }}
+      STACK_NAME: ${{ inputs.environment == 'test' && 'ibistro-test' || vars.STACK_NAME }}
       PROJECT_NAME: ${{ vars.PROJECT_NAME }}
       SECRET_KEY: ${{ secrets.SECRET_KEY }}
       FIRST_SUPERUSER: ${{ vars.FIRST_SUPERUSER }}
@@ -28,21 +37,32 @@ jobs:
       SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
       EMAILS_FROM_EMAIL: ${{ vars.EMAILS_FROM_EMAIL }}
       POSTGRES_SERVER: nuna-db
-      POSTGRES_DB: ${{ vars.POSTGRES_DB }}
+      POSTGRES_DB: ${{ inputs.environment == 'test' && 'ibistroDB' || vars.POSTGRES_DB }}
       POSTGRES_USER: ${{ vars.POSTGRES_USER }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      FRONTEND_HOST: ${{ vars.FRONTEND_HOST }}
+      FRONTEND_HOST: ${{ inputs.environment == 'test' && 'https://dashboard.ibistro.test.treex.com.mx' || vars.FRONTEND_HOST }}
       SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+      NUNA_ISSUER: ${{ inputs.environment == 'test' && 'test.treex.com.mx' || '' }}
+      NUNA_TOKEN_URL: ${{ inputs.environment == 'test' && 'https://api.test.treex.com.mx/oauth/token' || '' }}
+      NUNA_JWKS_URL: ${{ inputs.environment == 'test' && 'https://api.test.treex.com.mx/.well-known/jwks.json' || '' }}
+      NUNA_LOGIN_URL: ${{ inputs.environment == 'test' && 'https://test.treex.com.mx/login' || '' }}
+      NUNA_LOGOUT_URL: ${{ inputs.environment == 'test' && 'https://test.treex.com.mx/oauth/logout' || '' }}
+      NUNA_BILLING_URL: ${{ inputs.environment == 'test' && 'https://test.treex.com.mx/billing' || '' }}
+      NUNA_CLIENT_SECRET: ${{ inputs.environment == 'test' && secrets.NUNA_CLIENT_SECRET || '' }}
+      NUNA_WEBHOOK_SECRET: ${{ inputs.environment == 'test' && secrets.NUNA_WEBHOOK_SECRET || '' }}
+      NUNA_REDIRECT_URI: ${{ inputs.environment == 'test' && 'https://dashboard.ibistro.test.treex.com.mx/api/auth/callback' || '' }}
+      NUNA_POST_LOGOUT_REDIRECT_URI: ${{ inputs.environment == 'test' && 'https://test.treex.com.mx/ibistro' || '' }}
+      IBISTRO_PUBLIC_BASE_URL: ${{ inputs.environment == 'test' && 'https://ibistro.test.treex.com.mx' || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build
-        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ibistro-prd build
+        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ${{ inputs.environment == 'test' && 'ibistro-test' || 'ibistro-prd' }} build
       - name: Ensure database
-        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ibistro-prd run --rm ensure-db
+        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ${{ inputs.environment == 'test' && 'ibistro-test' || 'ibistro-prd' }} run --rm ensure-db
       - name: Prepare database
-        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ibistro-prd run --rm backend bash scripts/prestart.sh
+        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ${{ inputs.environment == 'test' && 'ibistro-test' || 'ibistro-prd' }} run --rm backend bash scripts/prestart.sh
       - name: Start application
-        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ibistro-prd up -d
+        run: docker compose -f compose.yml -f compose.deploy.yml --project-name ${{ inputs.environment == 'test' && 'ibistro-test' || 'ibistro-prd' }} up -d
