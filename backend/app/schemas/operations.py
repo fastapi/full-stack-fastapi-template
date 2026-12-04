@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.models.enums import OperationStatus, PaymentMethod, PaymentStatus
 from app.schemas.catalog import QuoteExtraIn
-from app.schemas.quotes import QuoteChoice, QuoteExtraPick
+from app.schemas.quotes import NotificationRead, QuoteChoice, QuoteExtraPick
 
 METHOD_LABELS: dict[PaymentMethod, str] = {
     PaymentMethod.CASH: "Efectivo",
@@ -88,6 +88,7 @@ class ReservationEditIn(BaseModel):
     extras: list[QuoteExtraIn] | None = None
     manual_total: Decimal | None = None
     reason: str | None = None
+    notify_client: bool = False
 
 
 class ReservationDetail(ReservationCard):
@@ -104,6 +105,7 @@ class ReservationDetail(ReservationCard):
     choices: list[QuoteChoice] = Field(default_factory=list)
     extra_picks: list[QuoteExtraPick] = Field(default_factory=list)
     change_log: list[ChangeLogEntry] = Field(default_factory=list)
+    notifications: list[NotificationRead] = Field(default_factory=list)
 
 
 class ReservationsScreen(BaseModel):

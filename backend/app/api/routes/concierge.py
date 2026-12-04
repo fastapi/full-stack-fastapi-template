@@ -3,7 +3,7 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.api.deps import OrionKey, SessionDep, require_orion_key
 from app.schemas.concierge import (
@@ -67,8 +67,11 @@ async def provider_menu(
 
 @router.post("/quotes", response_model=ConciergeQuoteOut)
 async def create_quote(
-    session: SessionDep, _key: OrionKey, data: ConciergeQuoteIn
+    session: SessionDep,
+    _key: OrionKey,
+    data: ConciergeQuoteIn,
+    tasks: BackgroundTasks,
 ) -> ConciergeQuoteOut:
-    created = await concierge.create_quote(session, data)
+    created = await concierge.create_quote(session, data, tasks)
     await session.commit()
     return created

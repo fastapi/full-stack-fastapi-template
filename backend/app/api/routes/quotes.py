@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Body, status
+from fastapi import APIRouter, BackgroundTasks, Body, status
 from starlette.responses import Response
 
 from app.api.deps import CurrentActiveTenant, SessionDep
@@ -15,10 +15,13 @@ router = APIRouter(prefix="/quotes", tags=["quotes"])
 
 @router.post("", response_model=QuoteDetail, status_code=status.HTTP_201_CREATED)
 async def create_quote(
-    session: SessionDep, tenant: CurrentActiveTenant, data: PublicQuoteIn
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    data: PublicQuoteIn,
+    tasks: BackgroundTasks,
 ) -> QuoteDetail:
     created = await quoting.submit_quote_for_tenant(
-        session, tenant, data, LeadSource.MANUAL_DASHBOARD
+        session, tenant, data, LeadSource.MANUAL_DASHBOARD, tasks
     )
     detail = await quoting.get_quote(session, tenant.id, created.id)
     await session.commit()
@@ -45,8 +48,9 @@ async def adjust_quote(
     tenant: CurrentActiveTenant,
     quote_id: UUID,
     data: QuoteAdjustIn,
+    tasks: BackgroundTasks,
 ) -> QuoteDetail:
-    updated = await quoting.adjust_quote(session, tenant, quote_id, data)
+    updated = await quoting.adjust_quote(session, tenant, quote_id, data, tasks)
     await session.commit()
     return updated
 
@@ -91,8 +95,9 @@ async def convert_quote(
     session: SessionDep,
     tenant: CurrentActiveTenant,
     quote_id: UUID,
+    tasks: BackgroundTasks,
     data: ScheduleChoice | None = Body(default=None),
 ) -> QuoteDetail:
-    updated = await quoting.convert_quote(session, tenant, quote_id, data)
+    updated = await quoting.convert_quote(session, tenant, quote_id, data, tasks)
     await session.commit()
     return updated

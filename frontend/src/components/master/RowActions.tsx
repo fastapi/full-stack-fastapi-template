@@ -47,24 +47,28 @@ export function RowActions({
         </Dropdown.Popover>
       </Dropdown>
       {onView ? null : <Modal.Backdrop isOpen={open} onOpenChange={setOpen}>
-        <Modal.Container>
-          <Modal.Dialog>
+        <Modal.Container size="sm">
+          <Modal.Dialog className="max-h-[85vh] w-full max-w-[min(28rem,calc(100vw-2rem))] overflow-y-auto">
             <Modal.CloseTrigger />
             <Modal.Header>
               <Modal.Heading>Detalle</Modal.Heading>
             </Modal.Header>
-            <Modal.Body>{summary}</Modal.Body>
+            <Modal.Body className="break-words overflow-x-hidden text-base text-zinc-300">
+              {summary}
+            </Modal.Body>
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>}
       <Modal.Backdrop isOpen={confirm} onOpenChange={setConfirm}>
-        <Modal.Container>
-          <Modal.Dialog>
+        <Modal.Container size="sm">
+          <Modal.Dialog className="w-full max-w-[min(28rem,calc(100vw-2rem))] max-h-[85vh] overflow-y-auto">
             <Modal.Header>
               <Modal.Heading>Eliminar registro</Modal.Heading>
             </Modal.Header>
-            <Modal.Body>Esta acción no se puede deshacer.</Modal.Body>
-            <Modal.Footer>
+            <Modal.Body className="break-words overflow-x-hidden text-base text-zinc-300">
+              Esta acción no se puede deshacer.
+            </Modal.Body>
+            <Modal.Footer className="flex flex-wrap items-center justify-end gap-3">
               <Button variant="light" onPress={() => setConfirm(false)}>
                 Cancelar
               </Button>

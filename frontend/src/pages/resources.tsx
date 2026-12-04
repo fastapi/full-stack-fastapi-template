@@ -118,7 +118,7 @@ export function WarehouseList() {
   const kardex = useQuery({ queryKey: ["kardex"], queryFn: () => api<Movement[]>("/warehouses/kardex") })
   const client = useQueryClient()
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-[70%] space-y-6 px-4 py-8 sm:px-6">
       <MasterTable
         boxed={false}
         crumbs={["Dashboard", "Recursos", "Almacenes"]}

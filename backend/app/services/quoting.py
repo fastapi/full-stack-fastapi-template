@@ -9,7 +9,7 @@ from decimal import Decimal
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -196,6 +196,9 @@ async def tenant_by_slug(session: AsyncSession, slug: str) -> Tenant:
 
 async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
     tenant = await tenant_by_slug(session, slug)
+    from app.api.deps import refresh_plan
+
+    await refresh_plan(session, tenant)
     packages = [
         package
         for package in await list_packages(session, tenant.id)
@@ -233,6 +236,7 @@ async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
     schedule = [
         slot for slot in await list_slot_reads(session, tenant.id) if slot.is_active
     ]
+    photos = await list_photos(session, tenant.id)
     return LandingPage(
         slug=tenant.slug,
         tenant_id=tenant.id,
@@ -242,7 +246,8 @@ async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
         logo_url=tenant.logo_url,
         categories=categories,
         tags=tags,
-        photos=await list_photos(session, tenant.id),
+        photos=photos,
+        gallery_images=[photo.image_url for photo in photos],
         schedule=schedule,
         packages=packages,
         extras=extras,
@@ -268,6 +273,7 @@ def public_profile(page: LandingPage) -> PublicProfile:
         message=None if page.available else UNAVAILABLE,
         categories=[chip.name for chip in page.categories] + page.tags,
         photos=page.photos,
+        gallery_images=page.gallery_images,
         schedule=page.schedule,
         packages=[_public_package(package, show) for package in page.packages],
         extras=[_public_extra(extra, show) for extra in page.extras],
@@ -353,11 +359,14 @@ async def preview_public_quote(
 
 
 async def submit_public_quote(
-    session: AsyncSession, slug: str, data: PublicQuoteIn
+    session: AsyncSession,
+    slug: str,
+    data: PublicQuoteIn,
+    tasks: BackgroundTasks | None = None,
 ) -> PublicQuoteOut:
     tenant = await tenant_by_slug(session, slug)
     return await submit_quote_for_tenant(
-        session, tenant, data, LeadSource.MICRO_LANDING
+        session, tenant, data, LeadSource.MICRO_LANDING, tasks
     )
 
 
@@ -366,7 +375,11 @@ async def submit_quote_for_tenant(
     tenant: Tenant,
     data: PublicQuoteIn,
     source: LeadSource,
+    tasks: BackgroundTasks | None = None,
 ) -> PublicQuoteOut:
+    from app.api.deps import refresh_plan
+
+    await refresh_plan(session, tenant)
     require_bookable(tenant)
     priced = await _price_event(session, tenant, data, discount=Decimal("0"))
     name = clean_name(data.full_name)
@@ -422,6 +435,9 @@ async def submit_quote_for_tenant(
     )
     session.add(quote)
     await session.flush()
+    from app.services.whatsapp_flows import notify_quote_created
+
+    await notify_quote_created(tasks, session, tenant, quote, lead, priced.package_name)
     tracking = notify_new_quote(
         tenant=tenant,
         lead=lead,
@@ -529,7 +545,13 @@ async def get_quote(
     session: AsyncSession, tenant_id: UUID, quote_id: UUID
 ) -> QuoteDetail:
     quote = await _owned_quote(session, tenant_id, quote_id)
-    return await _detail(session, tenant_id, quote)
+    detail = await _detail(session, tenant_id, quote)
+    from app.services.whatsapp_flows import dispatches_for, notice_reads
+
+    detail.notifications = notice_reads(
+        await dispatches_for(session, tenant_id, "quote", quote.id)
+    )
+    return detail
 
 
 def _service_edit(data: QuoteAdjustIn) -> bool:
@@ -707,15 +729,35 @@ async def rewrite_quote(
     return await _detail(session, tenant.id, quote)
 
 
+async def _notify_adjusted(
+    session: AsyncSession,
+    tenant: Tenant,
+    quote: Quote,
+    data: QuoteAdjustIn,
+    tasks: BackgroundTasks | None,
+) -> None:
+    if not data.notify_client:
+        return
+    lead = await session.get(Lead, quote.lead_id)
+    if lead is None or lead.tenant_id != tenant.id:
+        return
+    from app.services.whatsapp_flows import notify_quote_updated
+
+    await notify_quote_updated(tasks, session, tenant, quote, lead)
+
+
 async def adjust_quote(
     session: AsyncSession,
     tenant: Tenant,
     quote_id: UUID,
     data: QuoteAdjustIn,
+    tasks: BackgroundTasks | None = None,
 ) -> QuoteDetail:
     quote = await _owned_quote(session, tenant.id, quote_id)
     if _service_edit(data):
-        return await rewrite_quote(session, tenant, quote, data)
+        detail = await rewrite_quote(session, tenant, quote, data)
+        await _notify_adjusted(session, tenant, quote, data, tasks)
+        return detail
     linked = await _linked_reservations(session, tenant.id, quote.id)
     if _open_reservation(linked) is not None:
         raise HTTPException(
@@ -735,7 +777,9 @@ async def adjust_quote(
     quote.total_amount = total
     session.add(quote)
     await session.flush()
-    return await _detail(session, tenant.id, quote)
+    detail = await _detail(session, tenant.id, quote)
+    await _notify_adjusted(session, tenant, quote, data, tasks)
+    return detail
 
 
 async def quote_pdf(
@@ -807,6 +851,7 @@ async def convert_quote(
     tenant: Tenant,
     quote_id: UUID,
     choice: ScheduleChoice | None = None,
+    tasks: BackgroundTasks | None = None,
 ) -> QuoteDetail:
     quote = await _owned_quote(session, tenant.id, quote_id)
     linked = await _linked_reservations(session, tenant.id, quote.id)
@@ -859,6 +904,9 @@ async def convert_quote(
     )
     session.add(reservation)
     await session.flush()
+    from app.services.whatsapp_flows import notify_reservation_confirmed
+
+    await notify_reservation_confirmed(tasks, session, tenant, quote, lead, reservation)
     quote.status = QuoteStatus.APPROVED
     session.add(quote)
     await session.flush()
@@ -1374,6 +1422,7 @@ def _public_package(package: PackageRead, show: bool) -> PublicPackage:
         name=package.name,
         description=package.description,
         photo_url=package.photo_url,
+        gallery_images=package.gallery_images,
         min_guests=package.min_guests,
         base_price_per_guest=package.base_price_per_guest if show else None,
         groups=[

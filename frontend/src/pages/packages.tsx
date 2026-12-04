@@ -1,11 +1,12 @@
 import { Box as PackageIcon } from "@gravity-ui/icons"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 
 import { api, money, patchBody } from "@/api"
+import { GalleryManager, type GalleryItem } from "@/components/GalleryManager"
 import { RowActions } from "@/components/master/RowActions"
 import { DataTableCard as MasterTable, SettingsActions as FormActions, SettingsField as FormRow, SettingsSection as FormSection, SettingsSectionForm as SettingsShell, StatusPill } from "@/components/ui-kit"
-import { LogoDropZone } from "@/pages/onboarding-dropzone"
 import { Avatar, Chip, Input, Select, SelectItem, Switch, Textarea } from "@/ui/controls"
 
 type Group = {
@@ -190,10 +191,17 @@ type Package = {
   name: string
   description: string
   photo_url: string | null
+  gallery_images?: string[]
   base_price_per_guest: string
   min_guests: number
   is_active: boolean
   groups: Group[]
+}
+
+function packageGallery(row?: Package | null): string[] {
+  if (!row) return []
+  if (row.gallery_images?.length) return row.gallery_images
+  return row.photo_url ? [row.photo_url] : []
 }
 type Category = { id: string; name: string }
 
@@ -287,6 +295,7 @@ export function PackageList() {
 
 export function PackageEditor({ packageId }: { packageId: string }) {
   const isNew = packageId === "nuevo"
+  const navigate = useNavigate()
   const client = useQueryClient()
   const current = useQuery({
     queryKey: ["package", packageId],
@@ -308,8 +317,9 @@ export function PackageEditor({ packageId }: { packageId: string }) {
   const [price, setPrice] = useState("0")
   const [minGuests, setMinGuests] = useState("20")
   const [active, setActive] = useState(true)
-  const [photo, setPhoto] = useState<string | null>(null)
-  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [gallery, setGallery] = useState<string[]>([])
+  const [pendingItems, setPendingItems] = useState<GalleryItem[]>([])
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [groupName, setGroupName] = useState("")
   const [groupMin, setGroupMin] = useState("1")
   const [groupMax, setGroupMax] = useState("1")
@@ -323,9 +333,13 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     setPrice(row.base_price_per_guest)
     setMinGuests(String(row.min_guests))
     setActive(row.is_active)
-    setPhoto(row.photo_url)
+    setGallery(packageGallery(row))
     setHydrated(true)
   }
+
+  const previewItems: GalleryItem[] = isNew
+    ? pendingItems
+    : gallery.map((url, index) => ({ id: `${index}-${url}`, url }))
 
   const save = useMutation({
     mutationFn: async () => {
@@ -336,27 +350,36 @@ export function PackageEditor({ packageId }: { packageId: string }) {
         base_price_per_guest: price,
         min_guests: Number(minGuests),
         is_active: active,
-        photo_url: photo,
       }
-      if (isNew) return api<Package>("/menu/packages", { method: "POST", body: JSON.stringify(body) })
+      if (isNew) {
+        const created = await api<Package>("/menu/packages", {
+          method: "POST",
+          body: JSON.stringify(body),
+        })
+        for (const file of pendingFiles) {
+          const form = new FormData()
+          form.append("photo", file)
+          await api<Package>(`/menu/packages/${created.id}/gallery`, {
+            method: "POST",
+            body: form,
+          })
+        }
+        return created
+      }
       return api<Package>(`/menu/packages/${packageId}`, patchBody(body))
     },
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
       await client.invalidateQueries({ queryKey: ["packages"] })
+      if (isNew) {
+        pendingItems.forEach((item) => URL.revokeObjectURL(item.url))
+        await navigate({ to: "/menu/packages/$packageId", params: { packageId: saved.id } })
+        return
+      }
+      setGallery(packageGallery(saved))
+      await current.refetch()
     },
     onError: (reason: Error) => setError(reason.message),
   })
-
-  async function upload(file: File) {
-    const body = new FormData()
-    body.append("photo", file)
-    try {
-      const saved = await api<{ url: string }>("/menu/photos", { method: "POST", body })
-      setPhoto(saved.url)
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No se pudo subir la imagen")
-    }
-  }
 
   function reset() {
     setName(row?.name ?? "")
@@ -365,8 +388,10 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     setPrice(row?.base_price_per_guest ?? "0")
     setMinGuests(String(row?.min_guests ?? 20))
     setActive(row?.is_active ?? true)
-    setPhoto(row?.photo_url ?? null)
-    setPhotoFile(null)
+    setGallery(packageGallery(row))
+    pendingItems.forEach((item) => URL.revokeObjectURL(item.url))
+    setPendingItems([])
+    setPendingFiles([])
     setGroupName("")
     setGroupMin("1")
     setGroupMax("1")
@@ -378,26 +403,50 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     <SettingsShell
       icon={<PackageIcon width={22} height={22} />}
       title={isNew ? "Nuevo paquete" : "Editar paquete"}
-      description="Foto, precio y publicación de la oferta en la micro-landing."
+      description="Fotos, precio y publicación de la oferta en la micro-landing."
       onReset={reset}
     >
       <FormSection
-        title="Imagen del paquete"
-        description="La foto se muestra en la micro-landing y en el listado de paquetes."
+        title="Fotografías del paquete (hasta 5 fotos)"
+        description="El carrusel de la micro-landing usa estas fotos. La primera también aparece en el listado."
       >
-        <LogoDropZone
-          presentation="inline"
-          file={photoFile}
-          previewUrl={photo}
-          inputId="package-photo"
-          heading="Foto del paquete"
-          onFile={(next) => {
-            setPhotoFile(next)
-            if (!next) {
-              setPhoto(row?.photo_url ?? null)
+        <GalleryManager
+          items={previewItems}
+          limit={5}
+          onUpload={async (file) => {
+            if (isNew) {
+              const preview: GalleryItem = {
+                id: `${Date.now()}-${file.name}`,
+                url: URL.createObjectURL(file),
+              }
+              setPendingItems((current) => [...current, preview].slice(0, 5))
+              setPendingFiles((current) => [...current, file].slice(0, 5))
               return
             }
-            void upload(next)
+            const body = new FormData()
+            body.append("photo", file)
+            const saved = await api<Package>(`/menu/packages/${packageId}/gallery`, {
+              method: "POST",
+              body,
+            })
+            setGallery(packageGallery(saved))
+            await current.refetch()
+            await client.invalidateQueries({ queryKey: ["packages"] })
+          }}
+          onRemove={async (item, index) => {
+            if (isNew) {
+              URL.revokeObjectURL(item.url)
+              setPendingItems((current) => current.filter((_, position) => position !== index))
+              setPendingFiles((current) => current.filter((_, position) => position !== index))
+              return
+            }
+            const saved = await api<Package>(
+              `/menu/packages/${packageId}/gallery/${index}`,
+              { method: "DELETE" },
+            )
+            setGallery(packageGallery(saved))
+            await current.refetch()
+            await client.invalidateQueries({ queryKey: ["packages"] })
           }}
         />
       </FormSection>

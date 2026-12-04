@@ -2,7 +2,15 @@
 
 from datetime import time
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    File,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.datastructures import FormData
 from starlette.responses import Response
@@ -113,6 +121,7 @@ async def onboarding_slug(
 async def onboarding_complete(
     request: Request,
     session: SessionDep,
+    tasks: BackgroundTasks,
     business_name: str = Form(""),
     rfc: str = Form(""),
     address: str = Form(""),
@@ -167,6 +176,7 @@ async def onboarding_complete(
             accepts_cash=accepts_cash is not None,
             accepts_transfer=accepts_transfer is not None,
             transfer_instructions=transfer_instructions,
+            tasks=tasks,
             logo=logo,
         )
     except HTTPException as exc:

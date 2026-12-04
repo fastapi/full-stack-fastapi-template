@@ -3,6 +3,7 @@ from sqlmodel import SQLModel
 from app.models.commerce import (
     DeliveryZone,
     Lead,
+    NotificationDispatch,
     PaymentReceipt,
     POSOrder,
     Quote,
@@ -56,6 +57,7 @@ __all__ = [
     "InventoryMovement",
     "Lead",
     "LeadSource",
+    "NotificationDispatch",
     "MenuExtra",
     "MovementType",
     "OperationStatus",

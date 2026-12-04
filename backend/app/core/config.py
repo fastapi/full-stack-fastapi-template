@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     NUNA_BILLING_URL: str = "https://treex.com.mx/billing"
     NUNA_CLIENT_ID: str = "ibistro"
     NUNA_CLIENT_SECRET: str = ""
+    NUNA_API_URL: str = ""
+    NUNA_INTERNAL_API_KEY: str = ""
     NUNA_REDIRECT_URI: str = "https://dashboard.ibistro.treex.com.mx/api/auth/callback"
     NUNA_POST_LOGOUT_REDIRECT_URI: str = "https://ibistro.treex.com.mx"
     NUNA_WEBHOOK_SECRET: str = ""

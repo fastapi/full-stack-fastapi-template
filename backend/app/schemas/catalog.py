@@ -103,6 +103,7 @@ class PackageIn(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str = ""
     photo_url: str | None = None
+    gallery_images: list[str] = Field(default_factory=list)
     base_price_per_guest: Decimal
     min_guests: int = Field(ge=1)
     is_active: bool = True
@@ -113,6 +114,7 @@ class PackageUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
     photo_url: str | None = None
+    gallery_images: list[str] | None = None
     base_price_per_guest: Decimal | None = None
     min_guests: int | None = Field(default=None, ge=1)
     is_active: bool | None = None
@@ -125,6 +127,7 @@ class PackageRead(BaseModel):
     name: str
     description: str
     photo_url: str | None
+    gallery_images: list[str] = Field(default_factory=list)
     base_price_per_guest: Decimal
     min_guests: int
     is_active: bool

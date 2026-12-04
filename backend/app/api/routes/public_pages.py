@@ -3,7 +3,7 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, status
 from starlette.datastructures import FormData
 from starlette.responses import Response
 
@@ -161,10 +161,12 @@ async def preview(request: Request, session: SessionDep, slug: str) -> Response:
 
 
 @router.post("/c/{slug}/quotes")
-async def send_quote(request: Request, session: SessionDep, slug: str) -> Response:
+async def send_quote(
+    request: Request, session: SessionDep, slug: str, tasks: BackgroundTasks
+) -> Response:
     try:
         data = await _quote_form(request)
-        created = await quoting.submit_public_quote(session, slug, data)
+        created = await quoting.submit_public_quote(session, slug, data, tasks)
         await session.commit()
     except HTTPException as exc:
         await session.rollback()

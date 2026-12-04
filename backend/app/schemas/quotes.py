@@ -72,6 +72,7 @@ class LandingPage(BaseModel):
     categories: list[CategoryChip]
     tags: list[str]
     photos: list[PhotoRead]
+    gallery_images: list[str] = Field(default_factory=list)
     schedule: list[SlotRead]
     packages: list[PackageRead]
     extras: list[ExtraRead]
@@ -107,6 +108,7 @@ class PublicPackage(BaseModel):
     name: str
     description: str
     photo_url: str | None = None
+    gallery_images: list[str] = Field(default_factory=list)
     min_guests: int
     base_price_per_guest: Decimal | None = None
     groups: list[PublicGroup]
@@ -135,6 +137,7 @@ class PublicProfile(BaseModel):
     message: str | None = None
     categories: list[str]
     photos: list[PhotoRead]
+    gallery_images: list[str] = Field(default_factory=list)
     schedule: list[SlotRead]
     packages: list[PublicPackage]
     extras: list[PublicExtra]
@@ -260,12 +263,22 @@ class QuoteAdjustIn(BaseModel):
     selected_options: dict[UUID, list[UUID]] | None = None
     extras: list[QuoteExtraIn] | None = None
     manual_total: Decimal | None = None
+    notify_client: bool = False
 
 
 class ScheduleChoice(BaseModel):
     event_date: date
     slot_id: UUID
     start_time: str
+
+
+class NotificationRead(BaseModel):
+    id: UUID
+    flow: int
+    template_name: str
+    recipient_phone: str
+    status: str
+    created_at: datetime
 
 
 class QuoteDetail(BaseModel):
@@ -305,6 +318,7 @@ class QuoteDetail(BaseModel):
     apply_tax: bool
     tax_rate: Decimal
     variant_summary: str = ""
+    notifications: list[NotificationRead] = Field(default_factory=list)
     created_at: datetime
 
 

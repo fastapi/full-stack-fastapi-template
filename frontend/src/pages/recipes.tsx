@@ -56,7 +56,6 @@ export function RecipeList() {
       crumbs={["Dashboard", "Menú", "Recetas y Costeo"]}
       title="Recetas y Costeo"
       description="Costo por porción calculado con los ingredientes y el rendimiento."
-      frameClassName="mx-auto w-[80%] space-y-6 px-4 py-8 sm:px-6"
       rows={rows}
       searchText={(row) => row.name}
       createTo="/menu/recipes/nuevo"
@@ -256,7 +255,6 @@ export function RecipeEditor({ recipeId }: { recipeId: string }) {
       icon={<ChefHat width={22} height={22} />}
       title={isNew ? "Nueva receta" : "Editar receta"}
       description="Nombre, porción e ingredientes que alimentan el costo del menú."
-      widthClassName="w-[80%]"
       onReset={reset}
     >
       <FormSection

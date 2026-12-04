@@ -105,8 +105,19 @@ export function AppShell({ session, children }: { session: Session; children: Re
     <div className="flex min-h-screen bg-background text-zinc-100">
       <aside className={`flex shrink-0 flex-col border-r border-zinc-800 bg-background-secondary ${collapsed ? "w-[72px]" : "w-[250px]"}`}>
         <div className="flex h-16 items-center gap-2 px-4">
-          <span className="grid h-9 w-9 place-items-center rounded-lg bg-accent font-black text-accent-foreground">iB</span>
-          {collapsed ? null : <span className="text-lg font-semibold text-accent">iBistro</span>}
+          {collapsed ? (
+            <img
+              src={`${import.meta.env.BASE_URL}assets/images/ibistro-logo.png`}
+              alt="iBistro"
+              className="h-9 w-9 object-contain"
+            />
+          ) : (
+            <img
+              src={`${import.meta.env.BASE_URL}assets/images/ibistro-logo.png`}
+              alt="iBistro"
+              className="h-9 w-auto max-w-[160px] object-contain object-left"
+            />
+          )}
         </div>
         <nav className="flex-1 overflow-y-auto px-2">
           <div className="mb-2">

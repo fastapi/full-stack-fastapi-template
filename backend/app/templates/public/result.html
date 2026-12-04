@@ -14,13 +14,10 @@
   <p>IVA {{ page.tax_amount | pesos }}</p>
   <p class="text-lg font-semibold">Total {{ page.total_amount | pesos }}</p>
   {% endif %}
-  <div class="mt-6 flex flex-wrap gap-3">
-    {% if page.client_whatsapp_url %}
-    <a class="inline-block rounded-xl border border-zinc-700 px-4 py-2 text-base" href="{{ page.client_whatsapp_url }}">Enviar también por WhatsApp</a>
-    {% endif %}
-    {% if page.tracking_url %}
-    <a class="primary inline-block rounded-xl px-4 py-2" href="{{ page.tracking_url }}">Seguir por WhatsApp</a>
-    {% endif %}
+  {% if page.client_whatsapp_url %}
+  <div class="mt-6">
+    <a class="primary inline-block rounded-xl px-4 py-2" href="{{ page.client_whatsapp_url }}">Enviar por WhatsApp</a>
   </div>
+  {% endif %}
 </section>
 {% endblock %}

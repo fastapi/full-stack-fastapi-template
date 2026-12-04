@@ -165,3 +165,17 @@ class POSOrder(SQLModel, table=True):
         sa_column=enum_column(PaymentMethod, "payment_method")
     )
     created_at: datetime = Field(default_factory=utcnow, sa_column=created_at_column())
+
+
+class NotificationDispatch(SQLModel, table=True):
+    __tablename__ = "notification_dispatch"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    entity_type: str = Field(max_length=20)
+    entity_id: uuid.UUID = Field(index=True)
+    flow: int
+    template_name: str = Field(max_length=50)
+    recipient_phone: str = Field(default="", max_length=20)
+    status: str = Field(max_length=20)
+    created_at: datetime = Field(default_factory=utcnow, sa_column=created_at_column())

@@ -178,7 +178,7 @@ export function ExecutiveDashboard({ session }: { session: Session }) {
   }
 
   return (
-    <div className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-[70%] space-y-6 px-4 py-8 sm:px-6">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <h1 className="text-5xl font-bold leading-none text-white">Dashboard</h1>

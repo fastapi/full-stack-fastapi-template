@@ -113,7 +113,7 @@ export function CalendarPage() {
   }
 
   return (
-    <div className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto w-[70%] space-y-6 px-4 py-8 sm:px-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Calendario</h1>
         <p className="mt-1 text-base text-zinc-400">Eventos del mes, con aviso cuando un horario supera la capacidad.</p>

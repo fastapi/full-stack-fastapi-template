@@ -3,7 +3,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -65,7 +65,33 @@ from app.services.cost_engine import (
     quote_package,
     recipe_cost,
 )
+from app.services.menu_photos import delete_upload, save_gallery_photo
 from app.services.warehouse_catalog import list_ingredients
+
+PACKAGE_GALLERY_LIMIT = 5
+
+
+def _gallery_urls(values: list[str] | None, photo_url: str | None = None) -> list[str]:
+    urls: list[str] = []
+    for value in values or []:
+        cleaned = value.strip()
+        if cleaned and cleaned not in urls:
+            urls.append(cleaned)
+    if not urls and photo_url:
+        cleaned = photo_url.strip()
+        if cleaned:
+            urls.append(cleaned)
+    if len(urls) > PACKAGE_GALLERY_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"El paquete admite máximo {PACKAGE_GALLERY_LIMIT} fotos",
+        )
+    return urls
+
+
+def _sync_package_photos(row: CateringPackage, gallery: list[str]) -> None:
+    row.gallery_images = gallery
+    row.photo_url = gallery[0] if gallery else None
 
 
 async def menu_snapshot(session: AsyncSession, tenant_id: UUID) -> MenuScreen:
@@ -298,6 +324,7 @@ async def list_packages(session: AsyncSession, tenant_id: UUID) -> list[PackageR
                 name=package.name,
                 description=package.description,
                 photo_url=package.photo_url,
+                gallery_images=_gallery_urls(package.gallery_images, package.photo_url),
                 base_price_per_guest=package.base_price_per_guest,
                 min_guests=package.min_guests,
                 is_active=package.is_active,
@@ -314,16 +341,17 @@ async def create_package(
     session: AsyncSession, tenant_id: UUID, data: PackageIn
 ) -> PackageRead:
     await _require_category(session, data.category_id)
+    gallery = _gallery_urls(data.gallery_images, data.photo_url)
     row = CateringPackage(
         tenant_id=tenant_id,
         category_id=data.category_id,
         name=clean_name(data.name),
         description=clean_text(data.description),
-        photo_url=clean_optional(data.photo_url, limit=2048),
         base_price_per_guest=clean_money(data.base_price_per_guest, "El precio base"),
         min_guests=_min_guests(data.min_guests),
         is_active=data.is_active,
     )
+    _sync_package_photos(row, gallery)
     session.add(row)
     await session.flush()
     return await _package_read(session, tenant_id, row.id)
@@ -346,8 +374,18 @@ async def update_package(
         row.name = clean_name(data.name)
     if "description" in fields:
         row.description = clean_text(data.description)
-    if "photo_url" in fields:
-        row.photo_url = clean_optional(data.photo_url, limit=2048)
+    if "gallery_images" in fields:
+        _sync_package_photos(row, _gallery_urls(data.gallery_images or []))
+    elif "photo_url" in fields:
+        photo = clean_optional(data.photo_url, limit=2048)
+        current = _gallery_urls(row.gallery_images, row.photo_url)
+        if photo is None:
+            _sync_package_photos(row, [])
+        elif current:
+            current[0] = photo
+            _sync_package_photos(row, current)
+        else:
+            _sync_package_photos(row, [photo])
     if "base_price_per_guest" in fields and data.base_price_per_guest is not None:
         row.base_price_per_guest = clean_money(
             data.base_price_per_guest, "El precio base"
@@ -356,6 +394,46 @@ async def update_package(
         row.min_guests = _min_guests(data.min_guests)
     if "is_active" in fields and data.is_active is not None:
         row.is_active = data.is_active
+    session.add(row)
+    await session.flush()
+    return await _package_read(session, tenant_id, row.id)
+
+
+async def upload_package_gallery(
+    session: AsyncSession, tenant_id: UUID, package_id: UUID, upload: UploadFile
+) -> PackageRead:
+    row = await owned(
+        session, CateringPackage, package_id, tenant_id, "No se encontró el paquete"
+    )
+    gallery = _gallery_urls(row.gallery_images, row.photo_url)
+    if len(gallery) >= PACKAGE_GALLERY_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f"El paquete admite máximo {PACKAGE_GALLERY_LIMIT} fotos",
+        )
+    url = await save_gallery_photo(tenant_id, upload, folder_name="gallery/packages")
+    gallery.append(url)
+    _sync_package_photos(row, gallery)
+    session.add(row)
+    await session.flush()
+    return await _package_read(session, tenant_id, row.id)
+
+
+async def delete_package_gallery(
+    session: AsyncSession, tenant_id: UUID, package_id: UUID, index: int
+) -> PackageRead:
+    row = await owned(
+        session, CateringPackage, package_id, tenant_id, "No se encontró el paquete"
+    )
+    gallery = _gallery_urls(row.gallery_images, row.photo_url)
+    if index < 0 or index >= len(gallery):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró la foto del paquete",
+        )
+    removed = gallery.pop(index)
+    delete_upload(removed)
+    _sync_package_photos(row, gallery)
     session.add(row)
     await session.flush()
     return await _package_read(session, tenant_id, row.id)

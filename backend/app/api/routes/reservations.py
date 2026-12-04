@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from app.api.deps import CurrentActiveTenant, SessionDep
 from app.schemas.operations import (
@@ -37,8 +37,11 @@ async def reschedule_reservation(
     tenant: CurrentActiveTenant,
     reservation_id: UUID,
     data: ReservationEditIn,
+    tasks: BackgroundTasks,
 ) -> ReservationDetail:
-    updated = await reservations.update_reservation(session, tenant, reservation_id, data)
+    updated = await reservations.update_reservation(
+        session, tenant, reservation_id, data, tasks
+    )
     await session.commit()
     return updated
 

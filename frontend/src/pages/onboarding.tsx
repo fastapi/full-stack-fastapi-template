@@ -207,9 +207,13 @@ export function OnboardingWizard() {
   const preview = slugError || `Tu micro-landing: ${baseUrl}/c/${slug}`
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 bg-background px-4 py-10 text-zinc-100">
+    <main className="mx-auto flex min-h-screen w-[70%] flex-col gap-6 bg-background px-4 py-10 text-zinc-100">
       <header className="flex flex-col gap-4">
-        <p className="text-sm text-accent">iBistro</p>
+        <img
+          src={`${import.meta.env.BASE_URL}assets/images/ibistro-logo.png`}
+          alt="iBistro"
+          className="h-10 w-auto max-w-[180px] object-contain object-left"
+        />
         <h1 className="text-5xl font-bold leading-none">Configura tu negocio</h1>
         <ol className="grid gap-2 sm:grid-cols-3">
           {STEPS.map((item) => (

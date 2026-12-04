@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -432,12 +432,13 @@ async def update_reservation(
     tenant: Tenant,
     reservation_id: UUID,
     data: ReservationEditIn,
+    tasks: BackgroundTasks | None = None,
 ) -> ReservationDetail:
     reservation = await _reservation(session, tenant.id, reservation_id)
     _forbid_closed(reservation)
     if not _service_change(data):
         if data.event_date is not None and data.slot_id is not None and data.start_time:
-            return await reschedule(
+            detail = await reschedule(
                 session,
                 tenant,
                 reservation_id,
@@ -447,6 +448,8 @@ async def update_reservation(
                     start_time=data.start_time,
                 ),
             )
+            await _notify_updated(session, tenant, reservation, data, tasks)
+            return detail
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Indica el cambio",
@@ -493,7 +496,29 @@ async def update_reservation(
     _append_log(reservation, before, _snapshot(reservation, quote), data.reason)
     session.add(reservation)
     await session.flush()
-    return await reservation_detail(session, tenant.id, reservation_id)
+    detail = await reservation_detail(session, tenant.id, reservation_id)
+    await _notify_updated(session, tenant, reservation, data, tasks)
+    return detail
+
+
+async def _notify_updated(
+    session: AsyncSession,
+    tenant: Tenant,
+    reservation: Reservation,
+    data: ReservationEditIn,
+    tasks: BackgroundTasks | None,
+) -> None:
+    if not data.notify_client or reservation.quote_id is None:
+        return
+    quote = await session.get(Quote, reservation.quote_id)
+    if quote is None or quote.tenant_id != tenant.id:
+        return
+    lead = await session.get(Lead, quote.lead_id)
+    if lead is None or lead.tenant_id != tenant.id:
+        return
+    from app.services.whatsapp_flows import notify_reservation_updated
+
+    await notify_reservation_updated(tasks, session, tenant, quote, lead, reservation)
 
 
 async def reservation_detail(
@@ -526,6 +551,11 @@ async def reservation_detail(
         for item in (reservation.change_log or [])
         if isinstance(item, dict)
     ]
+    from app.services.whatsapp_flows import dispatches_for, notice_reads
+
+    notices = notice_reads(
+        await dispatches_for(session, tenant_id, "reservation", reservation.id)
+    )
     return ReservationDetail(
         **card.model_dump(),
         folio=folio,
@@ -541,6 +571,7 @@ async def reservation_detail(
         choices=choice_rows(quote.selected_options_json) if quote is not None else [],
         extra_picks=extra_pick_rows(payload.get("items")),
         change_log=history,
+        notifications=notices,
     )
 
 

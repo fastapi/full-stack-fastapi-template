@@ -60,3 +60,5 @@ SESSION_COOKIE_NAME=ibistro_session
 IBISTRO_PUBLIC_BASE_URL=https://ibistro.test.treex.com.mx
 IBISTRO_CONCIERGE_PHONE=
 ORION_SERVICE_TOKEN=
+NUNA_INTERNAL_API_KEY=mJytiK_EJ491YaB3wt0MM2gAHHhd9UkjK9qlbvKaBd4
+NUNA_API_URL=https://api.test.treex.com.mx/api/v1

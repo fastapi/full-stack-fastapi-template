@@ -24,6 +24,21 @@
     if (hours === 0) return rest + " minutos"
     return hours + " h " + rest + " min"
   }
+  function photoCarousel(images) {
+    const photos = Array.isArray(images) ? images.filter(Boolean) : []
+    return {
+      photos,
+      index: 0,
+      next() {
+        if (this.photos.length < 2) return
+        this.index = (this.index + 1) % this.photos.length
+      },
+      prev() {
+        if (this.photos.length < 2) return
+        this.index = (this.index - 1 + this.photos.length) % this.photos.length
+      },
+    }
+  }
   function quoteWizard(config) {
     return {
       step: 1,
@@ -166,33 +181,52 @@
   }
 </script>
 <article class="space-y-8" x-data="quoteWizard({ slug: '{{ page.slug }}', availability: '/c/{{ page.slug }}/availability', duration: {{ page.service_duration_minutes }}, minGuests: {{ page.min_guests }}, maxGuests: {{ page.max_guests }}, showPrices: {{ 'true' if page.show_prices else 'false' }} })" x-cloak>
-  <header class="card rounded-2xl border border-zinc-800/80 p-6">
+  <header class="card flex flex-col items-center rounded-2xl border border-zinc-800/80 p-8 text-center">
     {% if page.logo_url %}
-    <img class="mb-4 h-16 w-16 rounded-xl object-cover" src="{{ page.logo_url }}" alt="{{ page.business_name }}">
+    <div class="mb-4 h-24 w-24 overflow-hidden rounded-2xl border border-zinc-800/80 bg-black/40 shadow-md sm:h-28 sm:w-28">
+      <img class="h-full w-full object-cover" src="{{ page.logo_url }}" alt="{{ page.business_name }}">
+    </div>
     {% endif %}
     <h1 class="text-2xl font-bold tracking-tight text-white sm:text-3xl">{{ page.business_name }}</h1>
-    {% if page.address %}<p class="mt-2 text-base text-zinc-400">{{ page.address }}</p>{% endif %}
-    {% if page.tags %}
-    <p class="mt-3 flex flex-wrap gap-2 text-sm text-zinc-300">
+    {% if page.address %}<p class="mt-1 text-sm text-zinc-400 sm:text-base">{{ page.address }}</p>{% endif %}
+    {% if page.categories or page.tags %}
+    <div class="mt-3 flex flex-wrap justify-center gap-2 text-sm text-zinc-300">
+      {% for category in page.categories %}<span class="rounded-full border border-zinc-700 px-3 py-1">{{ category.name }}</span>{% endfor %}
       {% for tag in page.tags %}<span class="rounded-full border border-zinc-700 px-3 py-1">{{ tag }}</span>{% endfor %}
-    </p>
-    {% endif %}
-    {% if page.concierge_url %}
-    <a class="primary mt-5 inline-block rounded-xl px-4 py-2" href="{{ page.concierge_url }}">Cotizar por WhatsApp</a>
+    </div>
     {% endif %}
   </header>
 
-  {% if page.photos %}
-  <section>
-    <h2 class="text-lg font-semibold text-white">Galería</h2>
-    <div class="mt-3 grid gap-3 sm:grid-cols-2">
-      {% for photo in page.photos %}
-      <figure class="card overflow-hidden rounded-2xl border border-zinc-800/80">
-        <img src="{{ photo.image_url }}" alt="{{ photo.caption or page.business_name }}">
-        {% if photo.caption %}<figcaption class="px-3 py-2 text-sm text-zinc-300">{{ photo.caption }}</figcaption>{% endif %}
-      </figure>
-      {% endfor %}
+  {% set store_gallery = page.gallery_images if page.gallery_images else (page.photos | map(attribute='image_url') | list) %}
+  {% if store_gallery %}
+  <section class="relative overflow-hidden rounded-xl" x-data='photoCarousel({{ store_gallery | tojson }})'>
+    <div class="relative h-56 w-full sm:h-72">
+      <template x-for="(photo, photoIndex) in photos" :key="photoIndex">
+        <img
+          class="absolute inset-0 h-full w-full rounded-xl object-cover transition-opacity duration-300"
+          :src="photo"
+          :alt="'{{ page.business_name }} ' + (photoIndex + 1)"
+          :class="index === photoIndex ? 'opacity-100' : 'pointer-events-none opacity-0'"
+        >
+      </template>
+      <template x-if="photos.length > 1">
+        <div>
+          <button type="button" class="absolute left-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-zinc-700 bg-zinc-950/70 text-white" @click="prev()" aria-label="Foto anterior">
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.5 2.7 5.2 8l5.3 5.3.9-.9L7 8l4.4-4.4-.9-.9z"/></svg>
+          </button>
+          <button type="button" class="absolute right-3 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-zinc-700 bg-zinc-950/70 text-white" @click="next()" aria-label="Foto siguiente">
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m5.5 2.7-.9.9L9 8l-4.4 4.4.9.9L10.8 8 5.5 2.7z"/></svg>
+          </button>
+        </div>
+      </template>
     </div>
+    <template x-if="photos.length > 1">
+      <div class="mt-3 flex items-center justify-center gap-2">
+        <template x-for="(photo, photoIndex) in photos" :key="'dot-' + photoIndex">
+          <button type="button" class="h-2.5 w-2.5 rounded-full" :class="index === photoIndex ? 'bg-[#FACC15]' : 'bg-zinc-600'" @click="index = photoIndex" :aria-label="'Ir a foto ' + (photoIndex + 1)"></button>
+        </template>
+      </div>
+    </template>
   </section>
   {% endif %}
 
@@ -265,11 +299,45 @@
         <h2 class="text-lg font-semibold text-white">3. Paquete, variantes y extras</h2>
         {% for package in page.packages %}
         {% set choice_groups = package.groups | rejectattr("is_fixed") | list %}
+        {% set package_gallery = package.gallery_images if package.gallery_images else ([package.photo_url] if package.photo_url else []) %}
         <article class="rounded-2xl border border-zinc-800 p-4" data-package="{{ package.id }}" x-show="categoryId === '{{ package.category_id }}'" :class="packageId === '{{ package.id }}' ? 'border-[#FACC15]' : 'border-zinc-800'">
-          {% if package.photo_url %}
-          <img class="mb-3 aspect-video w-full rounded-xl object-cover" src="{{ package.photo_url }}" alt="{{ package.name }}">
+          {% if package_gallery %}
+          <div class="relative mb-3 overflow-hidden rounded-xl" x-data='photoCarousel({{ package_gallery | tojson }})'>
+            <div class="relative aspect-video w-full">
+              <template x-for="(photo, photoIndex) in photos" :key="photoIndex">
+                <img
+                  class="absolute inset-0 h-full w-full object-cover transition-opacity duration-300"
+                  :src="photo"
+                  alt="{{ package.name }}"
+                  :class="index === photoIndex ? 'opacity-100' : 'pointer-events-none opacity-0'"
+                >
+              </template>
+            </div>
+            <template x-if="photos.length > 1">
+              <div>
+                <button type="button" class="absolute left-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-zinc-700 bg-zinc-950/70 text-white" @click.stop="prev()" aria-label="Foto anterior">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.5 2.7 5.2 8l5.3 5.3.9-.9L7 8l4.4-4.4-.9-.9z"/></svg>
+                </button>
+                <button type="button" class="absolute right-2 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-zinc-700 bg-zinc-950/70 text-white" @click.stop="next()" aria-label="Foto siguiente">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m5.5 2.7-.9.9L9 8l-4.4 4.4.9.9L10.8 8 5.5 2.7z"/></svg>
+                </button>
+                <div class="absolute bottom-2 left-2 rounded-full bg-zinc-950/70 px-2 py-0.5 text-xs tabular-nums text-zinc-200" x-text="(index + 1) + ' / ' + photos.length"></div>
+                <div class="absolute bottom-2 right-2 flex gap-1.5">
+                  <template x-for="(photo, photoIndex) in photos" :key="'pkg-dot-' + photoIndex">
+                    <button type="button" class="h-2 w-2 rounded-full" :class="index === photoIndex ? 'bg-[#FACC15]' : 'bg-zinc-500'" @click.stop="index = photoIndex"></button>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
           {% else %}
-          <div class="mb-3 grid aspect-video w-full place-items-center rounded-xl bg-zinc-900 text-2xl text-zinc-500" aria-hidden="true">🍽</div>
+          <div class="mb-3 grid aspect-video w-full place-items-center rounded-xl bg-zinc-900 p-6" aria-hidden="true">
+            {% if page.logo_url %}
+            <img class="max-h-full max-w-full object-contain" src="{{ page.logo_url }}" alt="">
+            {% else %}
+            <span class="text-2xl text-zinc-500">🍽</span>
+            {% endif %}
+          </div>
           {% endif %}
           <div class="text-left">
             <span class="text-lg font-semibold text-white">{{ package.name }}</span>

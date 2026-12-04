@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.db import get_session
 from app.core.nuna_auth import organization_from_claims, read_session_claims
 from app.models import Tenant
+from app.services import nuna_client
 from app.services.impersonation import impersonation_target_id
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -47,7 +48,17 @@ async def get_current_tenant(request: Request, session: SessionDep) -> Tenant:
 CurrentTenant = Annotated[Tenant, Depends(get_current_tenant)]
 
 
-async def require_active_plan(tenant: CurrentTenant) -> Tenant:
+async def refresh_plan(session: AsyncSession, tenant: Tenant) -> None:
+    active = await nuna_client.fetch_entitlement(tenant.nuna_org_id)
+    if active is None or tenant.has_active_plan == active:
+        return
+    tenant.has_active_plan = active
+    session.add(tenant)
+    await session.commit()
+
+
+async def require_active_plan(tenant: CurrentTenant, session: SessionDep) -> Tenant:
+    await refresh_plan(session, tenant)
     if not tenant_is_available(tenant):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

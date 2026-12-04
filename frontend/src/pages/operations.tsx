@@ -8,9 +8,52 @@ import { useNavigate } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
 import { api, money, patchBody } from "@/api"
+import { GalleryManager, type GalleryItem } from "@/components/GalleryManager"
 import { EditorLayout } from "@/components/master/EditorLayout"
 import { DataTableCard as MasterTable, SettingsActions as FormActions, SettingsField as FormRow, SettingsSection as FormSection, SettingsSectionForm as SettingsShell } from "@/components/ui-kit"
 import { RowActions } from "@/components/master/RowActions"
+
+type StorePhoto = {
+  id: string
+  image_url: string
+  caption: string | null
+  display_order: number
+}
+
+function StoreGallerySection() {
+  const client = useQueryClient()
+  const photos = useQuery({
+    queryKey: ["store-photos"],
+    queryFn: () => api<StorePhoto[]>("/schedule/photos"),
+  })
+  const items: GalleryItem[] = (photos.data ?? []).map((photo) => ({
+    id: photo.id,
+    url: photo.image_url,
+  }))
+
+  return (
+    <FormSection
+      title="Galería de la tienda (hasta 7 fotos)"
+      description="Estas fotos aparecen en un carrusel debajo del encabezado de la micro-landing."
+    >
+      <GalleryManager
+        items={items}
+        limit={7}
+        busy={photos.isFetching}
+        onUpload={async (file) => {
+          const body = new FormData()
+          body.append("photo", file)
+          await api<StorePhoto>("/schedule/photos/upload", { method: "POST", body })
+          await client.invalidateQueries({ queryKey: ["store-photos"] })
+        }}
+        onRemove={async (item) => {
+          await api(`/schedule/photos/${item.id}`, { method: "DELETE" })
+          await client.invalidateQueries({ queryKey: ["store-photos"] })
+        }}
+      />
+    </FormSection>
+  )
+}
 
 type Quote = {
   id: string
@@ -47,6 +90,7 @@ type Quote = {
   extras?: ServiceLine[]
   choices?: { group_id: string; recipe_id: string; quantity: number }[]
   extra_picks?: { extra_id: string; name: string; quantity: string }[]
+  notifications?: WhatsAppNotice[]
 }
 type Opening = { event_date: string; slot_id: string; start_time: string }
 type ServiceLine = { name: string; quantity: string }
@@ -161,6 +205,42 @@ type ReservationDetail = Reservation & {
   choices?: { group_id: string; recipe_id: string; quantity: number }[]
   extra_picks?: { extra_id: string; name: string; quantity: string }[]
   change_log?: { at: string; reason: string; before: Record<string, string>; after: Record<string, string> }[]
+  notifications?: WhatsAppNotice[]
+}
+type WhatsAppNotice = {
+  id: string
+  template_name: string
+  recipient_phone: string
+  status: string
+  created_at: string
+}
+
+function noticeStatus(status: string) {
+  if (status === "queued") return "En cola"
+  if (status === "sent") return "Enviado"
+  if (status === "failed") return "Falló"
+  if (status === "skipped") return "Omitido"
+  return status
+}
+
+function noticeTime(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })
+}
+
+function WhatsAppNotices({ rows }: { rows?: WhatsAppNotice[] }) {
+  if (!rows?.length) return null
+  return (
+    <section className="space-y-2 text-base text-zinc-200">
+      <h3 className="text-lg font-medium text-white">Avisos de WhatsApp</h3>
+      {rows.map((row) => (
+        <p key={row.id} className="text-sm text-zinc-300">
+          {row.template_name} · {row.recipient_phone || "Sin teléfono"} · {noticeStatus(row.status)} · {noticeTime(row.created_at)}
+        </p>
+      ))}
+    </section>
+  )
 }
 type MenuCategory = { id: string; name: string }
 type MenuOption = { recipe_id: string; recipe_name: string; extra_price_per_guest?: string }
@@ -218,7 +298,6 @@ export function QuoteList() {
       crumbs={["Dashboard", "Operación", "Cotizaciones"]}
       title="Cotizaciones"
       description="Solicitudes que llegan desde la micro-landing y su seguimiento."
-      frameClassName="mx-auto w-[70%] space-y-6 px-4 py-8 sm:px-6"
       rows={query.data ?? []}
       searchText={(row) => `${row.lead_name} ${row.package_name}`}
       columns={[
@@ -349,6 +428,7 @@ function QuoteDetailDialog({ quoteId, onClose }: { quoteId: string | null; onClo
                 {row?.special_requests ? <p>Notas: {row.special_requests}</p> : null}
                 <p className="tabular-nums">Total estimado {money(row?.total_amount)}</p>
               </section>
+              <WhatsAppNotices rows={row?.notifications} />
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <a className="inline-flex items-center rounded-xl border border-zinc-700 px-4 py-2 text-base text-zinc-100" href={quoteId ? `/api/v1/quotes/${quoteId}/pdf` : "#"}>
@@ -389,6 +469,7 @@ export function QuoteEditor({ quoteId }: { quoteId: string }) {
   const [extraQty, setExtraQty] = useState<Record<string, string>>({})
   const [total, setTotal] = useState("")
   const [totalTouched, setTotalTouched] = useState(false)
+  const [notifyClient, setNotifyClient] = useState(false)
   const openings = useQuery({
     queryKey: ["openings", day, "quote", quoteId],
     enabled: day.length === 10,
@@ -457,6 +538,7 @@ export function QuoteEditor({ quoteId }: { quoteId: string }) {
           selected_options: selectedOptions,
           extras: extraLines,
           ...(totalTouched ? { manual_total: total } : {}),
+          notify_client: notifyClient,
         }),
       })
     },
@@ -513,6 +595,7 @@ export function QuoteEditor({ quoteId }: { quoteId: string }) {
               </div>
             ))}
             <Input label="Costo / Total final" value={total} onValueChange={(value) => { setTotalTouched(true); setTotal(value) }} />
+            <Switch isSelected={notifyClient} onValueChange={setNotifyClient}>Notificar cambios por WhatsApp al cliente</Switch>
             <div className="flex gap-2">
               <Button variant="bordered" onPress={() => void navigate({ to: "/quotes" })}>Cancelar</Button>
               <Button color="primary" isLoading={save.isPending} onPress={() => save.mutate()}>Guardar cambios</Button>
@@ -543,7 +626,6 @@ export function ReservationList() {
     <MasterTable
       crumbs={["Dashboard", "Operación", "Reservaciones"]}
       title="Reservaciones"
-      frameClassName="mx-auto w-[80%] space-y-6 px-4 py-8 sm:px-6"
       rows={query.data?.reservations ?? []}
       searchText={(row) => row.customer_name}
       columns={[
@@ -632,6 +714,7 @@ export function ReservationList() {
                   ))}
                 </section>
               ) : null}
+              <WhatsAppNotices rows={item?.notifications} />
             </AlertDialog.Body>
             <AlertDialog.Footer>
               <Button variant="light" onPress={() => setDetailId(null)}>Cerrar</Button>
@@ -745,16 +828,12 @@ function EditReservationDialog({ item, onClose }: { item: ReservationDetail; onC
           extras: extraLines,
           manual_total: agreed,
           reason,
+          notify_client: notify,
         }),
       })
     },
     onSuccess: async () => {
       toast.success("Reservación actualizada", { description: "El cambio quedó guardado.", timeout: 4000 })
-      if (notify && item.whatsapp_phone) {
-        const digits = item.whatsapp_phone.replace(/^\+/, "")
-        const text = encodeURIComponent(`Hola, tu reservación cambió. Nuevo total ${money(agreed)}. Anticipo ${money(item.paid_amount)}. Saldo ${money(String(nextBalance))}.`)
-        window.open(`https://wa.me/${digits}?text=${text}`, "_blank", "noopener")
-      }
       await client.invalidateQueries({ queryKey: ["reservation", item.id] })
       await client.invalidateQueries({ queryKey: ["reservations"] })
       await client.invalidateQueries({ queryKey: ["quotes"] })
@@ -1227,7 +1306,7 @@ export function ReportsPage() {
   const query = useQuery({ queryKey: ["reports"], queryFn: () => api<Reports>("/reports") })
   const data = query.data
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto grid w-[70%] gap-6 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Reportes</h1>
       <Report title="Rentabilidad real" rows={(data?.profitability ?? []).map((row) => `${row.customer_name}: ${money(row.margin)}`)} />
       <Report title="Explosión de compras" rows={(data?.purchases ?? []).map((row) => `${row.ingredient_name}: ${row.buy_qty}`)} empty="Sin compras pendientes" />
@@ -1463,6 +1542,7 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
               <Input hideLabel label="Micro-landing" value={form.slug} />
             </FormRow>
           </FormSection>
+          <StoreGallerySection />
           <FormSection
             title="Contacto"
             description="Teléfonos en formato internacional, por ejemplo +523312345678."

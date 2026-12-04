@@ -192,6 +192,41 @@ async def delete_package(
 
 
 @router.post(
+    "/packages/{package_id}/gallery",
+    response_model=PackageRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_package_gallery(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    package_id: UUID,
+    photo: UploadFile = File(),
+) -> PackageRead:
+    package = await menu_catalog.upload_package_gallery(
+        session, tenant.id, package_id, photo
+    )
+    await session.commit()
+    return package
+
+
+@router.delete(
+    "/packages/{package_id}/gallery/{index}",
+    response_model=PackageRead,
+)
+async def delete_package_gallery(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    package_id: UUID,
+    index: int,
+) -> PackageRead:
+    package = await menu_catalog.delete_package_gallery(
+        session, tenant.id, package_id, index
+    )
+    await session.commit()
+    return package
+
+
+@router.post(
     "/packages/{package_id}/groups",
     response_model=PackageRead,
     status_code=status.HTTP_201_CREATED,

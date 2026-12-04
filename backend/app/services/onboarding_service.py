@@ -1,10 +1,11 @@
 """Provider onboarding: local uniqueness, Nuna trial, and the first warehouse."""
 
+import logging
 import re
 from datetime import time
 from pathlib import Path
 
-from fastapi import HTTPException, Request, UploadFile, status
+from fastapi import BackgroundTasks, HTTPException, Request, UploadFile, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -19,6 +20,7 @@ from app.services.menu_catalog import list_service_categories
 from app.services.menu_photos import save_tenant_logo, uploads_root
 from app.services.slug import RESERVED_SLUGS, next_available_slug, slugify
 
+logger = logging.getLogger(__name__)
 _RFC = re.compile(r"[\s-]+")
 _DAYS = (
     (0, "Lunes"),
@@ -95,6 +97,7 @@ async def complete_onboarding(
     accepts_transfer: bool,
     transfer_instructions: str,
     logo: UploadFile | None,
+    tasks: BackgroundTasks | None = None,
 ) -> str:
     name = business_name.strip()
     if not name:
@@ -190,6 +193,22 @@ async def complete_onboarding(
     await _replace_slots(session, tenant, slots)
     await _ensure_primary_warehouse(session, tenant)
     await session.commit()
+    from app.services.whatsapp_flows import notify_store_welcome
+
+    await notify_store_welcome(tasks, session, tenant, name)
+    await session.commit()
+
+    if tasks is not None:
+        tasks.add_task(
+            nuna_client.request_welcome_email, tenant.nuna_org_id, name
+        )
+    else:
+        try:
+            await nuna_client.request_welcome_email(tenant.nuna_org_id, name)
+        except Exception:
+            logger.exception(
+                "welcome email request failed for tenant %s", tenant.id
+            )
 
     logo_path = _logo_file(logo_url)
     if eligible:

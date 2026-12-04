@@ -25,7 +25,7 @@ export function EditorLayout({
   side: ReactNode
 }) {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <div className="mx-auto w-[70%] space-y-6 px-4 py-8 sm:px-6">
       <div>
         <BreadcrumbBar crumbs={crumbs} />
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>

@@ -1,24 +1,13 @@
-# Domain
-# Used by Traefik to route traffic and acquire TLS certificates
 DOMAIN=ibistro.treex.com.mx
-
-# Used by the backend to generate links in emails
 FRONTEND_HOST=https://dashboard.ibistro.treex.com.mx
-
-# Environment: local, staging, production
 ENVIRONMENT=production
-
 PROJECT_NAME="TreeX iBistro"
 STACK_NAME=ibistro-prd
 COMPOSE_PROJECT_NAME=ibistro-prd
-
-# Backend
 CORS_ORIGINS=*
 SECRET_KEY=c4e8a1b79d2f4063a85e1c90b7d34f62e0a91c58d6b47f23a0e5c8d91b34f670
 FIRST_SUPERUSER=admin@treex.com.mx
 FIRST_SUPERUSER_PASSWORD=Erptw3.4e!
-
-# Emails
 SMTP_HOST=mail.treex.com.mx
 SMTP_USER=no-reply@treex.com.mx
 SMTP_PASSWORD=Erptw3.4e!
@@ -26,22 +15,14 @@ EMAILS_FROM_EMAIL=no-reply@treex.com.mx
 SMTP_TLS=True
 SMTP_SSL=False
 SMTP_PORT=465
-
-# Postgres (shared nuna server)
 POSTGRES_SERVER=nuna-db
 POSTGRES_PORT=5432
 POSTGRES_DB=ibistroDB
 POSTGRES_USER=treexusr
 POSTGRES_PASSWORD=z7A3f91Y9r7V
-
 SENTRY_DSN=
-
-# Email for Let's Encrypt certificate notifications
 EMAIL=admin@treex.com.mx
-
-# Configure these with your own Docker registry images
 DOCKER_IMAGE_BACKEND=ibistro-prd-backend
-
 MOCK_MODE=false
 NUNA_ISSUER=treex.com.mx
 NUNA_TOKEN_URL=https://api.treex.com.mx/oauth/token
@@ -52,11 +33,13 @@ NUNA_BILLING_URL=https://treex.com.mx/billing
 NUNA_CLIENT_ID=ibistro
 NUNA_CLIENT_SECRET=72b139fc411bf9029a5b58817f71a2afb68d0d22812f4c11286c2c2f5f604ea3
 NUNA_AUDIENCE=ibistro
-NUNA_WEBHOOK_SECRET=
+NUNA_WEBHOOK_SECRET=15236f2a1e68e38c6e81c22199b80551d0a8e72d153b3300f3dd77255fae1572
 NUNA_REDIRECT_URI=https://dashboard.ibistro.treex.com.mx/api/auth/callback
 NUNA_POST_LOGOUT_REDIRECT_URI=https://treex.com.mx/ibistro
-SESSION_SECRET=
+SESSION_SECRET=W73YMCV_2tuvN1oyzpSr4dStTzZqCattVYWCj0_oE-4AgfJarWLDU2x5cpMlZDvw
 SESSION_COOKIE_NAME=ibistro_session
 IBISTRO_PUBLIC_BASE_URL=https://ibistro.treex.com.mx
-IBISTRO_CONCIERGE_PHONE=
-ORION_SERVICE_TOKEN=
+IBISTRO_CONCIERGE_PHONE=+523345635139
+ORION_SERVICE_TOKEN=sjokF4BHTSqPOVEgg82S4AjI66pO1y9XT8CXwL2lSPQ6x7hLSihc8ZpdhL0uPAzg
+NUNA_INTERNAL_API_KEY=mJytiK_EJ491YaB3wt0MM2gAHHhd9UkjK9qlbvKaBd4
+NUNA_API_URL=https://api.treex.com.mx/api/v1

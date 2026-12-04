@@ -20,7 +20,7 @@ export function SettingsSectionForm({
   description,
   onReset,
   action,
-  widthClassName = "max-w-5xl",
+  widthClassName = "w-[70%]",
   children,
 }: {
   icon: ReactNode
@@ -32,7 +32,7 @@ export function SettingsSectionForm({
   children: ReactNode
 }) {
   return (
-    <div className={`mx-auto w-full space-y-6 px-4 py-8 sm:px-6 ${widthClassName}`}>
+    <div className={`mx-auto space-y-6 px-4 py-8 sm:px-6 ${widthClassName}`}>
       <div className="flex flex-col gap-4 rounded-2xl border border-zinc-800/80 bg-background-secondary p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground">

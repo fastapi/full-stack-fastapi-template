@@ -3,7 +3,7 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, File, Query, UploadFile, status
 
 from app.api.deps import CurrentActiveTenant, SessionDep
 from app.schemas.quotes import (
@@ -84,6 +84,21 @@ async def create_photo(
     session: SessionDep, tenant: CurrentActiveTenant, data: PhotoIn
 ) -> PhotoRead:
     created = await catalog.create_photo(session, tenant.id, data)
+    await session.commit()
+    return created
+
+
+@router.post(
+    "/photos/upload",
+    response_model=PhotoRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_photo(
+    session: SessionDep,
+    tenant: CurrentActiveTenant,
+    photo: UploadFile = File(),
+) -> PhotoRead:
+    created = await catalog.upload_photo(session, tenant.id, photo)
     await session.commit()
     return created
 

@@ -4,7 +4,14 @@ from decimal import Decimal
 from sqlalchemy import Boolean, Column, Float, Integer, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from app.models.columns import enum_column, fk, money_column, text_column, uuid_pk
+from app.models.columns import (
+    enum_column,
+    fk,
+    jsonb_column,
+    money_column,
+    text_column,
+    uuid_pk,
+)
 from app.models.enums import PricingType
 
 
@@ -47,6 +54,10 @@ class CateringPackage(SQLModel, table=True):
     name: str = Field(max_length=255)
     description: str = Field(default="", sa_column=text_column())
     photo_url: str | None = Field(default=None, max_length=2048)
+    gallery_images: list[str] = Field(
+        default_factory=list,
+        sa_column=jsonb_column("'[]'::jsonb"),
+    )
     base_price_per_guest: Decimal = Field(sa_column=money_column())
     min_guests: int = Field(sa_column=Column(Integer, nullable=False))
     is_active: bool = Field(

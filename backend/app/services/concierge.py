@@ -4,7 +4,7 @@ from datetime import date, time
 from urllib.parse import urlencode
 from uuid import UUID
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -104,7 +104,11 @@ async def provider_menu(session: AsyncSession, provider_id: UUID) -> ConciergeMe
     )
 
 
-async def create_quote(session: AsyncSession, data: ConciergeQuoteIn) -> PublicQuoteOut:
+async def create_quote(
+    session: AsyncSession,
+    data: ConciergeQuoteIn,
+    tasks: BackgroundTasks | None = None,
+) -> PublicQuoteOut:
     if data.source not in _ALLOWED_SOURCES:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -131,6 +135,7 @@ async def create_quote(session: AsyncSession, data: ConciergeQuoteIn) -> PublicQ
             delivery_zone_id=data.delivery_zone_id,
         ),
         data.source,
+        tasks,
     )
 
 
