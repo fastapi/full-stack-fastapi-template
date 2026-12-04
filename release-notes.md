@@ -22,6 +22,7 @@
 
 ### Internal
 
+* ⬆️ Bump Python dependencies. PR [#2544](https://github.com/fastapi/full-stack-fastapi-template/pull/2544) by [@YuriiMotov](https://github.com/YuriiMotov).
 * ⬆ Bump the npm-packages group across 1 directory with 19 updates. PR [#2541](https://github.com/fastapi/full-stack-fastapi-template/pull/2541) by [@dependabot[bot]](https://github.com/apps/dependabot).
 * ⬆ Bump the github-actions group with 3 updates. PR [#2536](https://github.com/fastapi/full-stack-fastapi-template/pull/2536) by [@dependabot[bot]](https://github.com/apps/dependabot).
 * ⬆ Bump pre-commit hooks. PR [#2540](https://github.com/fastapi/full-stack-fastapi-template/pull/2540) by [@pr-submit[bot]](https://github.com/apps/pr-submit).
