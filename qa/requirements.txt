@@ -1,0 +1,12 @@
+requests~=2.32.4
+python-dotenv~=1.1.0
+pip~=22.3
+attrs~=25.3.0
+PySocks~=1.7.1
+pillow~=11.3.0
+setuptools~=65.5.0
+packaging~=25.0
+pyparsing~=3.2.3
+typing_extensions~=4.13.2
+matplotlib~=3.10.3
+pytest~=8.4.1
