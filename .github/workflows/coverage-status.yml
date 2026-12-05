@@ -1,0 +1,25 @@
+name: Coverage status
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [Test Backend]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  report:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.repository.visibility == 'public' &&
+      (github.repository == 'fastapi/full-stack-fastapi-template' || vars.ARTIFACT_VIEWER_ENABLED == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      statuses: write
+    steps:
+      - uses: tiangolo/artifact-viewer@0.0.1
+        with:
+          workflow: .github/workflows/test-backend.yml
+          coverage_job: test-backend

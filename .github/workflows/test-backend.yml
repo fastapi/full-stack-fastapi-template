@@ -12,6 +12,10 @@ jobs:
   test-backend:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      PUBLISH_COVERAGE: >-
+        ${{ github.event.repository.visibility == 'public' &&
+        (github.repository == 'fastapi/full-stack-fastapi-template' || vars.ARTIFACT_VIEWER_ENABLED == 'true') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
@@ -34,12 +38,32 @@ jobs:
         run: uv run bash scripts/tests-start.sh "Coverage for ${{ github.sha }}"
         working-directory: backend
       - run: docker compose down -v --remove-orphans
-      - name: Store coverage files
+      - name: Generate coverage summary
+        working-directory: backend
+        run: |
+          total=$(uv run coverage report --format=total --precision=2 --fail-under=0)
+          printf '{"coverage": %s}\n' "$total" > summary.json
+      - name: Store coverage HTML
+        id: coverage-html
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: coverage-html
+          name: ${{ env.PUBLISH_COVERAGE == 'true' && 'coverage-html' || 'backend-coverage-html' }}
           path: backend/htmlcov
-          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+      - name: Store coverage summary
+        if: env.PUBLISH_COVERAGE == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-summary
+          path: backend/summary.json
+          if-no-files-found: error
+          overwrite: true
+      - name: Link to the coverage report
+        if: env.PUBLISH_COVERAGE == 'true'
+        env:
+          ARTIFACT_ID: ${{ steps.coverage-html.outputs.artifact-id }}
+        run: echo "[Coverage report](https://artifact-viewer.fastapicloud.dev/artifacts/$GITHUB_REPOSITORY/$ARTIFACT_ID/)" >> "$GITHUB_STEP_SUMMARY"
       - name: Coverage report
         run: uv run coverage report --fail-under=90
         working-directory: backend
