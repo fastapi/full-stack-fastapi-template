@@ -1,45 +1,19 @@
 import os
 from dotenv import load_dotenv
-from uuid import uuid4
 
 import requests
 
 load_dotenv()
 
-def test_created_item_can_be_read():
-    base_url = "http://localhost:8000/api/v1"
+def test_created_item_can_be_read(authenticated_user):
     
-    run_id = uuid4().hex[:8]
-    email = f"{run_id}-{os.environ['QA_MAIL']}"
-    password = os.environ["QA_PASSWORD"]
+    run_id, headers = authenticated_user
+    base_url = os.environ['BASE_URL']
     
     item_data = {
         "title": f"QA item {run_id}",
         "description": "Created by the API test",
     }
-
-    auth_response = requests.post(
-        f"{base_url}/users/signup",
-        json={
-            "email": str(email),
-            "password": str(password),
-            "full_name": "QA"
-        },
-        timeout=5
-    )
-    assert auth_response.status_code == 200, auth_response.text
-
-    login_response = requests.post(
-        f"{base_url}/login/access-token",
-        data={
-            "username": email,
-            "password": password,
-        },
-        timeout=5,
-    )
-    assert login_response.status_code == 200, "Login failed"
-    token = login_response.json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
 
     create_response = requests.post(
         f"{base_url}/items/",
