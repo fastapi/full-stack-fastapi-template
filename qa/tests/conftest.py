@@ -3,6 +3,9 @@ from uuid import uuid4
 
 import pytest
 import requests
+import logging
+
+logger = logging.getLogger(__name__)
 
 @pytest.fixture
 def authenticated_user():
@@ -11,6 +14,7 @@ def authenticated_user():
     email = f"{run_id}-{os.environ['QA_MAIL']}"
     password = os.environ["QA_PASSWORD"]
     
+    logger.info(f"Registered user: {email}")
     auth_response = requests.post(
         f"{os.environ['BASE_URL']}/users/signup",
         json={
@@ -21,7 +25,8 @@ def authenticated_user():
         timeout=5
     )
     assert auth_response.status_code == 200, auth_response.text
-
+    
+    logger.info(f"Login user: {email}")
     login_response = requests.post(
         f"{os.environ['BASE_URL']}/login/access-token",
         data={
@@ -38,6 +43,7 @@ def authenticated_user():
     try:
         yield run_id, headers
     finally:
+        logger.info(f"Delete user: {email}")
         response = requests.delete(
             f"{os.environ['BASE_URL']}/users/me",
             headers=headers,
