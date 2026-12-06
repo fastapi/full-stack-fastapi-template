@@ -2,6 +2,7 @@ name: QA API tests
 
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
