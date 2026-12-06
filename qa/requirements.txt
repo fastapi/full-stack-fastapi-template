@@ -11,3 +11,4 @@ typing_extensions~=4.13.2
 matplotlib~=3.10.3
 pytest~=8.4.1
 jsonschema[format]
+pytest-playwright

@@ -63,3 +63,4 @@ def items_client(authenticated_user):
     run_id, headers = authenticated_user
     client = ItemsClient(os.environ['BASE_URL'], headers)
     return client
+    
