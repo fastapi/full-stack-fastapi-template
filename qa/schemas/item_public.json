@@ -1,0 +1,50 @@
+
+{"properties": {
+  "title": {
+    "type": "string",
+    "maxLength": 255,
+    "minLength": 1,
+    "title": "Title"
+  },
+  "description": {
+    "anyOf": [
+      {
+        "type": "string",
+        "maxLength": 255
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "title": "Description"
+  },
+  "id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Id"
+  },
+  "owner_id": {
+    "type": "string",
+    "format": "uuid",
+    "title": "Owner Id"
+  },
+  "created_at": {
+    "anyOf": [
+      {
+        "type": "string",
+        "format": "date-time"
+      },
+      {
+        "type": "null"
+      }
+    ],
+    "title": "Created At"
+  }
+},
+"type": "object",
+"required": [
+  "title",
+  "id",
+  "owner_id"
+],
+"title": "ItemPublic"}

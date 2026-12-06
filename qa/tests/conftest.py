@@ -5,9 +5,12 @@ import pytest
 import requests
 import logging
 
+from dotenv import load_dotenv
+
 from qa.clients.items import ItemsClient
 
 logger = logging.getLogger(__name__)
+load_dotenv()
 
 @pytest.fixture
 def authenticated_user():
