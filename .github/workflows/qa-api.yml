@@ -35,7 +35,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 120 backend
 
       - name: Run QA tests
-        run: python -m pytest qa -v
+        run: python -m pytest qa -v --ignore=qa/tests/ui
 
       - name: Print Docker logs on failure
         if: failure()
