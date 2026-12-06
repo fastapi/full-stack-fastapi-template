@@ -1,0 +1,47 @@
+name: QA API tests
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      BASE_URL: "http://localhost:8000/api/v1"
+      QA_MAIL: "qa@example.com"
+      QA_PASSWORD: "LocalTestOnly123"
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependencies
+        run: python -m pip install -r qa/requirements.txt
+
+      - name: Initialize and start the test application
+        run: |
+          docker compose run --build --rm backend bash scripts/prestart.sh
+          docker compose up -d --wait --wait-timeout 120 backend
+
+      - name: Run QA tests
+        run: python -m pytest qa -v
+
+      - name: Print Docker logs on failure
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color --tail 150 backend db
+
+      - name: Stop the test application
+        if: always()
+        run: docker compose down
