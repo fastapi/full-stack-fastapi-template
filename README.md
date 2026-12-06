@@ -3,6 +3,12 @@
 [![Test Docker Compose](../../actions/workflows/test-docker-compose.yml/badge.svg)](../../actions/workflows/test-docker-compose.yml)
 [![Test Backend](../../actions/workflows/test-backend.yml/badge.svg)](../../actions/workflows/test-backend.yml)
 
+## My contribution: Python API tests
+
+This repository is a fork of the [Full Stack FastAPI Template](https://github.com/fastapi/full-stack-fastapi-template). I wrote the API test suite in [`qa/`](qa/), using Python, pytest, and Requests. It covers item creation and retrieval, title validation, and boundary cases.
+
+[See the test suite and run instructions](qa/README.md).
+
 ## Technology Stack and Features
 
 - ⚡ [**FastAPI**](https://fastapi.tiangolo.com) for the Python backend API.
