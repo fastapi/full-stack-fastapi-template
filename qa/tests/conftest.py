@@ -5,6 +5,8 @@ import pytest
 import requests
 import logging
 
+from qa.clients.items import ItemsClient
+
 logger = logging.getLogger(__name__)
 
 @pytest.fixture
@@ -52,3 +54,9 @@ def authenticated_user():
         assert response.status_code == 200, (
             f"User cleanup failed: HTTP {response.status_code}"
         )
+
+@pytest.fixture
+def items_client(authenticated_user):
+    run_id, headers = authenticated_user
+    client = ItemsClient(os.environ['BASE_URL'], headers)
+    return client

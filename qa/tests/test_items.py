@@ -1,16 +1,16 @@
 import os
 
+import pytest
 from dotenv import load_dotenv
 
 import requests
 import logging
 
-from qa.clients.items import ItemsClient
-
 logger = logging.getLogger(__name__)
 load_dotenv()
 
-def test_created_item_can_be_read(authenticated_user):
+
+def test_created_item_can_be_read(authenticated_user, items_client):
     
     run_id, headers = authenticated_user
     base_url = os.environ['BASE_URL']
@@ -19,9 +19,8 @@ def test_created_item_can_be_read(authenticated_user):
         "title": f"QA item {run_id}",
         "description": "Created by the API test",
     }
-    
-    client = ItemsClient(base_url, headers)
-    response = client.create_item(item_data)
+
+    response = items_client.create_item(item_data)
     assert response.status_code == 200, response.text
     
     item_id = response.json()["id"]
@@ -40,17 +39,20 @@ def test_created_item_can_be_read(authenticated_user):
     assert item["description"] == item_data["description"]
 
 
-def test_create_item_requires_title(authenticated_user):
-    _, headers = authenticated_user
-    base_url = os.environ['BASE_URL']
+@pytest.mark.parametrize(
+    "title_fields",
+    [
+        pytest.param({}, id="missing"),
+        pytest.param({"title": None}, id="null"),
+        pytest.param({"title": ""}, id="empty"),
+        pytest.param({"title": "a" * 256}, id="too-long"),
+    ],
+)
+def test_create_item_rejects_invalid_title(title_fields, items_client):
     
-    item_data = {
-        "description": "Item without a title",
-    }
+    item_data = {"description": "Validation test", **title_fields}
 
-    client = ItemsClient(base_url, headers)
-    response = client.create_item(item_data)
-
+    response = items_client.create_item(item_data)
     assert response.status_code == 422, (
         f"Expected 422, got {response.status_code}"
     )
@@ -58,3 +60,22 @@ def test_create_item_requires_title(authenticated_user):
     errors = response.json()["detail"]
     locations = [error["loc"] for error in errors]
     assert ["body", "title"] in locations, f"Unexpected error fields: {locations}"
+
+
+@pytest.mark.parametrize(
+    "title_fields",
+    [
+        pytest.param({"title": "a"}, id="length 1"),
+        pytest.param({"title": "a"*255}, id="length 255"),
+    ],
+)
+def test_create_item_accepts_title_at_length_limits(title_fields, items_client):
+
+    item_data = {"description": "Validation test", **title_fields}
+
+    response = items_client.create_item(item_data)
+    assert response.status_code == 200, (
+        f"Expected 200, got {response.status_code}"
+    )
+    
+    assert response.json()["title"] == item_data["title"]
