@@ -1,12 +1,12 @@
 """Contracts for the public landing and the quotes desk."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.models.enums import PricingType, QuoteStatus
+from app.models.enums import PricingType, ProviderType, QuoteStatus
 from app.schemas.catalog import ExtraRead, PackageRead, QuoteExtraIn
 
 
@@ -81,6 +81,12 @@ class LandingPage(BaseModel):
     show_prices: bool
     available: bool
     concierge_url: str
+    provider_type: ProviderType = ProviderType.CATERING
+    provider_types: list[str] = Field(default_factory=lambda: [ProviderType.CATERING.value])
+    has_catering: bool = True
+    has_capacity: bool = True
+    requires_recipes: bool = True
+    security_deposit_amount: Decimal = Decimal("0.00")
     min_guests: int
     max_guests: int
     service_duration_minutes: int = 120
@@ -109,6 +115,7 @@ class PublicPackage(BaseModel):
     description: str
     photo_url: str | None = None
     gallery_images: list[str] = Field(default_factory=list)
+    pricing_type: PricingType = PricingType.PER_GUEST
     min_guests: int
     base_price_per_guest: Decimal | None = None
     groups: list[PublicGroup]
@@ -135,6 +142,12 @@ class PublicProfile(BaseModel):
     available: bool
     show_prices: bool
     message: str | None = None
+    provider_type: ProviderType = ProviderType.CATERING
+    provider_types: list[str] = Field(default_factory=lambda: [ProviderType.CATERING.value])
+    has_catering: bool = True
+    has_capacity: bool = True
+    requires_recipes: bool = True
+    security_deposit_amount: Decimal = Decimal("0.00")
     categories: list[str]
     photos: list[PhotoRead]
     gallery_images: list[str] = Field(default_factory=list)
@@ -177,6 +190,7 @@ class PublicQuoteIn(BaseModel):
     event_date: date
     slot_id: UUID
     guest_count: int = Field(ge=1)
+    package_quantity: float = Field(default=1, gt=0)
     full_name: str
     phone: str
     whatsapp_phone: str
@@ -187,6 +201,7 @@ class PublicQuoteIn(BaseModel):
     extras: list[QuoteExtraIn] = Field(default_factory=list)
     delivery_zone_id: UUID | None = None
     start_time: str | None = None
+    setup_time: str | None = None
 
     @field_validator("email", "special_requests", "start_time", mode="before")
     @classmethod
@@ -224,6 +239,7 @@ class PublicQuoteOut(BaseModel):
     event_date: date
     slot_label: str
     guest_count: int
+    setup_time: time | None = None
     subtotal: Decimal | None = None
     discount_amount: Decimal | None = None
     tax_amount: Decimal | None = None
@@ -259,7 +275,9 @@ class QuoteAdjustIn(BaseModel):
     package_id: UUID | None = None
     slot_id: UUID | None = None
     start_time: str | None = None
+    setup_time: str | None = None
     event_date: date | None = None
+    package_quantity: float | None = Field(default=None, gt=0)
     selected_options: dict[UUID, list[UUID]] | None = None
     extras: list[QuoteExtraIn] | None = None
     manual_total: Decimal | None = None
@@ -304,6 +322,7 @@ class QuoteDetail(BaseModel):
     slot_label: str
     start_time: str = ""
     end_time: str = ""
+    setup_time: str = ""
     venue_address: str
     guest_count: int
     waiters_count: int

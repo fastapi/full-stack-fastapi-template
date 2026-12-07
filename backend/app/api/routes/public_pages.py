@@ -99,6 +99,7 @@ async def _quote_form(request: Request) -> PublicQuoteIn:
         event_date=_event_date(_text(form, "event_date")),
         slot_id=slot_id,
         guest_count=int_field(_text(form, "guest_count"), "Los invitados"),
+        package_quantity=float_field(_text(form, "package_quantity") or "1", "La cantidad del paquete"),
         full_name=_text(form, "full_name"),
         phone=_text(form, "phone"),
         whatsapp_phone=_text(form, "whatsapp_phone"),
@@ -109,6 +110,7 @@ async def _quote_form(request: Request) -> PublicQuoteIn:
         extras=extras,
         delivery_zone_id=optional_uuid(_text(form, "delivery_zone_id")),
         start_time=start_time,
+        setup_time=_text(form, "setup_time") or None,
     )
 
 

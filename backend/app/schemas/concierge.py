@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import LeadSource
+from app.models.enums import LeadSource, ProviderType
 from app.schemas.catalog import QuoteExtraIn
 from app.schemas.quotes import PublicExtra, PublicPackage, PublicQuoteOut, PublicSlot
 
@@ -22,6 +22,7 @@ class ConciergeProvider(BaseModel):
     slug: str
     business_name: str
     concierge_priority_score: int
+    provider_type: ProviderType = ProviderType.CATERING
     landing_url: str
     slots: list[PublicSlot]
 
@@ -48,11 +49,14 @@ class ConciergeMenu(BaseModel):
 class ConciergeQuoteIn(BaseModel):
     provider_id: UUID
     source: LeadSource
+    provider_type: ProviderType | None = None
     package_id: UUID
     event_date: date
     slot_id: UUID
     start_time: str | None = None
+    setup_time: str | None = None
     guest_count: int = Field(ge=1)
+    package_quantity: float = Field(default=1, gt=0)
     full_name: str
     phone: str
     whatsapp_phone: str

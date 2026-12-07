@@ -58,8 +58,18 @@ class CateringPackage(SQLModel, table=True):
         default_factory=list,
         sa_column=jsonb_column("'[]'::jsonb"),
     )
-    base_price_per_guest: Decimal = Field(sa_column=money_column())
-    min_guests: int = Field(sa_column=Column(Integer, nullable=False))
+    pricing_type: PricingType = Field(
+        default=PricingType.PER_GUEST,
+        sa_column=enum_column(
+            PricingType, "pricing_type", server_default=PricingType.PER_GUEST.value
+        ),
+    )
+    base_price_per_guest: Decimal = Field(
+        default=Decimal("0.00"), sa_column=money_column(server_default="0")
+    )
+    min_guests: int = Field(
+        default=1, sa_column=Column(Integer, nullable=False, server_default="1")
+    )
     is_active: bool = Field(
         default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
     )

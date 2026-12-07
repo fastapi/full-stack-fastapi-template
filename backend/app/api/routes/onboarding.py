@@ -1,6 +1,7 @@
 """Three-step onboarding wizard. HTML only; the panel stays a separate app."""
 
 from datetime import time
+from decimal import Decimal
 
 from fastapi import (
     APIRouter,
@@ -26,6 +27,7 @@ from app.services.onboarding_service import (
     load_categories,
     preview_slug,
 )
+from app.services.provider_types import has_capacity_provider_type, normalize_provider_types
 from app.templating import templates
 
 router = APIRouter(tags=["onboarding"])
@@ -64,7 +66,8 @@ async def onboarding_state(request: Request, session: SessionDep) -> Response:
         return resolved
     slug, error = await preview_slug(session, resolved, resolved.business_name)
     base = settings.IBISTRO_PUBLIC_BASE_URL.rstrip("/")
-    categories = await load_categories(session)
+    selected_provider_types = normalize_provider_types(resolved.provider_types)
+    categories = await load_categories(session, selected_provider_types)
     return JSONResponse(
         {
             "business_name": resolved.business_name,
@@ -79,6 +82,9 @@ async def onboarding_state(request: Request, session: SessionDep) -> Response:
             "accepts_cash": resolved.accepts_cash,
             "accepts_transfer": resolved.accepts_transfer,
             "transfer_instructions": resolved.transfer_instructions,
+            "provider_types": selected_provider_types,
+            "requires_recipes": resolved.requires_recipes,
+            "security_deposit_amount": float(resolved.security_deposit_amount),
             "categories": [category.name for category in categories],
             "selected_categories": list(resolved.category_tags),
             "days": [{"id": day, "label": label} for day, label in day_labels()],
@@ -134,6 +140,8 @@ async def onboarding_complete(
     accepts_cash: str | None = Form(None),
     accepts_transfer: str | None = Form(None),
     transfer_instructions: str = Form(""),
+    requires_recipes: str | None = Form(None),
+    security_deposit_amount: str = Form("0"),
     logo: UploadFile | None = File(None),
 ) -> Response:
     resolved = await _tenant_or_redirect(request, session)
@@ -146,6 +154,14 @@ async def onboarding_complete(
     if not isinstance(form, FormData):
         form = FormData(form)
     categories = [item for item in form.getlist("category") if isinstance(item, str)]
+    provider_types = normalize_provider_types(
+        [item for item in form.getlist("provider_type") if isinstance(item, str)]
+    )
+    min_guests_value = _number(min_guests)
+    max_guests_value = _number(max_guests)
+    if not has_capacity_provider_type(provider_types):
+        min_guests_value = 1
+        max_guests_value = 1000
     slots: list[tuple[int, time, time]] = []
     posted = _posted(form)
     try:
@@ -166,8 +182,8 @@ async def onboarding_complete(
             rfc=rfc,
             address=address,
             categories=categories,
-            min_guests=_number(min_guests),
-            max_guests=_number(max_guests),
+            min_guests=min_guests_value,
+            max_guests=max_guests_value,
             whatsapp_phone=whatsapp_phone,
             contact_phone=contact_phone,
             show_prices_public=show_prices_public is not None,
@@ -176,6 +192,9 @@ async def onboarding_complete(
             accepts_cash=accepts_cash is not None,
             accepts_transfer=accepts_transfer is not None,
             transfer_instructions=transfer_instructions,
+            provider_types=provider_types,
+            requires_recipes=None if requires_recipes is None else True,
+            security_deposit_amount=Decimal(security_deposit_amount or "0"),
             tasks=tasks,
             logo=logo,
         )
@@ -223,7 +242,9 @@ async def _wizard(
         {
             "error": error,
             "tenant": tenant,
-            "categories": await load_categories(session),
+            "categories": await load_categories(
+                session, normalize_provider_types(tenant.provider_types)
+            ),
             "selected_categories": categories or list(tenant.category_tags),
             "days": day_labels(),
             "values": values,

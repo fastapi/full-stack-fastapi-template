@@ -192,6 +192,7 @@ type Package = {
   description: string
   photo_url: string | null
   gallery_images?: string[]
+  pricing_type: "PER_GUEST" | "PER_EVENT" | "PER_HOUR" | "PER_UNIT"
   base_price_per_guest: string
   min_guests: number
   is_active: boolean
@@ -250,7 +251,18 @@ export function PackageList() {
         {
           key: "price",
           label: "Precio",
-          render: (row) => <span className="font-mono tabular-nums">{money(row.base_price_per_guest)}</span>,
+          render: (row) => (
+            <span className="font-mono tabular-nums">
+              {money(row.base_price_per_guest)}{" "}
+              {row.pricing_type === "PER_EVENT"
+                ? "por evento"
+                : row.pricing_type === "PER_HOUR"
+                  ? "por hora"
+                  : row.pricing_type === "PER_UNIT"
+                    ? "por pieza"
+                    : "por invitado"}
+            </span>
+          ),
           exportValue: (row) => row.base_price_per_guest,
         },
         {
@@ -280,7 +292,7 @@ export function PackageList() {
           render: (row) => (
             <RowActions
               editTo={`/menu/packages/${row.id}`}
-              summary={<p>{row.name} · {money(row.base_price_per_guest)} por invitado</p>}
+              summary={<p>{row.name} · {money(row.base_price_per_guest)}</p>}
               onDelete={async () => {
                 await api(`/menu/packages/${row.id}`, { method: "DELETE" })
                 await client.invalidateQueries({ queryKey: ["packages"] })
@@ -310,11 +322,16 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     queryKey: ["recipes"],
     queryFn: () => api<RecipeOption[]>("/menu/recipes"),
   })
+  const profile = useQuery({
+    queryKey: ["business-profile-lite"],
+    queryFn: () => api<{ requires_recipes: boolean; provider_types: string[] }>("/operations/profile"),
+  })
   const row = current.data
   const [name, setName] = useState("")
   const [categoryId, setCategoryId] = useState("")
   const [description, setDescription] = useState("")
   const [price, setPrice] = useState("0")
+  const [pricingType, setPricingType] = useState<Package["pricing_type"]>("PER_GUEST")
   const [minGuests, setMinGuests] = useState("20")
   const [active, setActive] = useState(true)
   const [gallery, setGallery] = useState<string[]>([])
@@ -331,6 +348,7 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     setCategoryId(row.category_id)
     setDescription(row.description)
     setPrice(row.base_price_per_guest)
+    setPricingType(row.pricing_type)
     setMinGuests(String(row.min_guests))
     setActive(row.is_active)
     setGallery(packageGallery(row))
@@ -348,7 +366,8 @@ export function PackageEditor({ packageId }: { packageId: string }) {
         category_id: categoryId,
         description,
         base_price_per_guest: price,
-        min_guests: Number(minGuests),
+        pricing_type: pricingType,
+        min_guests: pricingType === "PER_EVENT" || pricingType === "PER_HOUR" ? 1 : Number(minGuests),
         is_active: active,
       }
       if (isNew) {
@@ -386,6 +405,7 @@ export function PackageEditor({ packageId }: { packageId: string }) {
     setCategoryId(row?.category_id ?? "")
     setDescription(row?.description ?? "")
     setPrice(row?.base_price_per_guest ?? "0")
+    setPricingType(row?.pricing_type ?? "PER_GUEST")
     setMinGuests(String(row?.min_guests ?? 20))
     setActive(row?.is_active ?? true)
     setGallery(packageGallery(row))
@@ -479,12 +499,22 @@ export function PackageEditor({ packageId }: { packageId: string }) {
         title="Precios y capacidad"
         description="El precio es por invitado. El mínimo evita cotizaciones por debajo de la operación."
       >
-        <FormRow label="Precio por invitado">
-          <Input hideLabel label="Precio por invitado" value={price} onValueChange={setPrice} />
+        <FormRow label="Tipo de cobro">
+          <Select hideLabel label="Tipo de cobro" selectedKeys={[pricingType]} onChange={(event) => setPricingType(event.target.value as Package["pricing_type"])}>
+            <SelectItem id="PER_GUEST">Por invitado</SelectItem>
+            <SelectItem id="PER_EVENT">Por evento (paquete fijo)</SelectItem>
+            <SelectItem id="PER_HOUR">Por hora</SelectItem>
+            <SelectItem id="PER_UNIT">Por pieza/unidad</SelectItem>
+          </Select>
         </FormRow>
-        <FormRow label="Mínimo de invitados">
-          <Input hideLabel label="Mínimo de invitados" type="number" value={minGuests} onValueChange={setMinGuests} />
+        <FormRow label={pricingType === "PER_EVENT" ? "Precio por evento" : pricingType === "PER_HOUR" ? "Precio por hora" : pricingType === "PER_UNIT" ? "Precio por pieza/unidad" : "Precio por invitado"}>
+          <Input hideLabel label="Precio base" value={price} onValueChange={setPrice} />
         </FormRow>
+        {pricingType === "PER_EVENT" || pricingType === "PER_HOUR" ? null : (
+          <FormRow label="Mínimo de invitados">
+            <Input hideLabel label="Mínimo de invitados" type="number" value={minGuests} onValueChange={setMinGuests} />
+          </FormRow>
+        )}
       </FormSection>
       <FormSection
         title="Publicación"
@@ -501,7 +531,7 @@ export function PackageEditor({ packageId }: { packageId: string }) {
           </div>
         </FormRow>
       </FormSection>
-      {!isNew ? (
+      {!isNew && profile.data?.requires_recipes !== false ? (
         <FormSection
           title="Variantes"
           description="Grupos de recetas que el cliente elige al armar el evento."

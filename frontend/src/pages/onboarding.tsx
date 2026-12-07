@@ -15,9 +15,11 @@ import {
   TimeField,
 } from "@heroui/react"
 import { Comment as MessageCircle, Link as Link2, Smartphone as Phone } from "@gravity-ui/icons"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 
+import type { ProviderType } from "@/api"
 import { LogoDropZone } from "@/pages/onboarding-dropzone"
+import { Select, SelectItem } from "@/ui/controls"
 
 type DayState = {
   id: number
@@ -40,6 +42,10 @@ type WizardState = {
   accepts_cash: boolean
   accepts_transfer: boolean
   transfer_instructions: string
+  provider_types: ProviderType[]
+  provider_type?: ProviderType
+  requires_recipes: boolean
+  security_deposit_amount: number
   categories: string[]
   selected_categories: string[]
   days: Array<{ id: number; label: string }>
@@ -55,6 +61,42 @@ const STEPS = [
 ]
 
 const field = { variant: "secondary" as const, fullWidth: true }
+const PROVIDER_TYPES: ProviderType[] = [
+  "catering",
+  "event_venue",
+  "decoration",
+  "furniture_rental",
+  "audio_lighting",
+  "floral_design",
+  "bar_mixology",
+  "photo_video",
+]
+const CAPACITY_PROVIDER_TYPES = new Set<ProviderType>([
+  "catering",
+  "event_venue",
+  "furniture_rental",
+  "bar_mixology",
+])
+const CATEGORY_BY_PROVIDER: Record<ProviderType, string[]> = {
+  catering: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
+  event_venue: ["Terraza al aire libre", "Salón cerrado", "Jardín de eventos", "Hacienda / Quinta", "Rooftop"],
+  decoration: ["Decoración temática", "Ambientación de bodas", "Backdrops y arcos", "Mesa de dulces / postres", "Globoflexia"],
+  furniture_rental: ["Sillas y mesas", "Salas lounge", "Periqueras", "Carpas y toldos", "Mantelería y loza"],
+  audio_lighting: ["Audio e iluminación", "DJ en vivo", "Iluminación arquitectónica", "Pantallas LED / Pista iluminada"],
+  floral_design: ["Arreglos florales", "Centros de mesa", "Ramos y boutonnieres", "Instalaciones florales"],
+  bar_mixology: ["Barra libre nacional/internacional", "Mixología de autor", "Barra de café / carajillos", "Barras sin alcohol"],
+  photo_video: ["Fotografía de evento", "Video cinematográfico", "Cabina fotográfica / 360°", "Dron"],
+}
+const PROVIDER_LABEL: Record<ProviderType, string> = {
+  catering: "Catering y Banquetes",
+  event_venue: "Terrazas y Salones de Eventos",
+  decoration: "Decoración y Ambientación",
+  furniture_rental: "Mobiliario y Carpas",
+  audio_lighting: "Audio e Iluminación",
+  floral_design: "Floristería",
+  bar_mixology: "Barras y Coctelería",
+  photo_video: "Fotografía y Video",
+}
 
 function clock(value: string): Time {
   const [hour, minute] = value.split(":").map((part) => Number(part))
@@ -89,6 +131,18 @@ export function OnboardingWizard() {
   const [concurrent, setConcurrent] = useState(1)
   const [payments, setPayments] = useState<string[]>(["cash", "transfer"])
   const [instructions, setInstructions] = useState("")
+  const [providerTypes, setProviderTypes] = useState<ProviderType[]>(["catering"])
+  const [requiresRecipes, setRequiresRecipes] = useState(true)
+  const [depositAmount, setDepositAmount] = useState(0)
+  const hasCatering = providerTypes.includes("catering")
+  const hasCapacity = providerTypes.some((value) => CAPACITY_PROVIDER_TYPES.has(value))
+  const availableCategories = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of providerTypes) {
+      for (const category of CATEGORY_BY_PROVIDER[item] ?? []) names.add(category)
+    }
+    return Array.from(names)
+  }, [providerTypes])
 
   useEffect(() => {
     void fetch("/onboarding/state", { credentials: "include" })
@@ -117,6 +171,12 @@ export function OnboardingWizard() {
         setPrices(payload.show_prices_public)
         setConcurrent(payload.max_concurrent_events_per_slot)
         setInstructions(payload.transfer_instructions)
+        const loadedProviderTypes = payload.provider_types?.length
+          ? payload.provider_types
+          : [payload.provider_type ?? "catering"]
+        setProviderTypes(loadedProviderTypes)
+        setRequiresRecipes(payload.requires_recipes)
+        setDepositAmount(payload.security_deposit_amount || 0)
         setPayments([
           ...(payload.accepts_cash ? ["cash"] : []),
           ...(payload.accepts_transfer ? ["transfer"] : []),
@@ -131,6 +191,18 @@ export function OnboardingWizard() {
         )
       })
   }, [])
+
+  useEffect(() => {
+    setSelected((current) => current.filter((item) => availableCategories.includes(item)))
+  }, [availableCategories])
+
+  useEffect(() => {
+    if (!hasCatering) {
+      setRequiresRecipes(false)
+      return
+    }
+    if (!requiresRecipes) setRequiresRecipes(true)
+  }, [hasCatering])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -172,16 +244,21 @@ export function OnboardingWizard() {
     body.set("business_name", name)
     body.set("rfc", rfc)
     body.set("address", address)
-    body.set("min_guests", String(minGuests))
-    body.set("max_guests", String(maxGuests))
+    body.set("min_guests", String(hasCapacity ? minGuests : 1))
+    body.set("max_guests", String(hasCapacity ? maxGuests : 1000))
     body.set("whatsapp_phone", whatsapp)
     body.set("contact_phone", samePhone ? whatsapp : contact)
     body.set("max_concurrent_events_per_slot", String(concurrent))
     body.set("transfer_instructions", instructions)
+    for (const providerType of providerTypes) body.append("provider_type", providerType)
+    if (hasCatering && requiresRecipes) body.set("requires_recipes", "on")
+    body.set("security_deposit_amount", String(depositAmount || 0))
     if (prices) body.set("show_prices_public", "on")
     if (payments.includes("cash")) body.set("accepts_cash", "on")
     if (payments.includes("transfer")) body.set("accepts_transfer", "on")
-    for (const category of selected) body.append("category", category)
+    for (const category of selected.filter((item) => availableCategories.includes(item))) {
+      body.append("category", category)
+    }
     for (const day of days) {
       if (!day.active) continue
       body.set(`day_${day.id}`, "on")
@@ -271,16 +348,35 @@ export function OnboardingWizard() {
         <div className="flex flex-col gap-6">
           <Card>
             <Card.Header>
-              <Card.Title>Tipos de cocina</Card.Title>
+              <Card.Title>Cómo atiendes</Card.Title>
             </Card.Header>
-            <Card.Content>
+            <Card.Content className="flex flex-col gap-5">
+              <Select
+                label="Giro del proveedor"
+                selectionMode="multiple"
+                selectedKeys={providerTypes}
+                getKeyLabel={(key) => PROVIDER_LABEL[key as ProviderType] ?? key}
+                onSelectionChange={(keys) => {
+                  const next = keys.filter((item): item is ProviderType =>
+                    PROVIDER_TYPES.includes(item as ProviderType),
+                  )
+                  setProviderTypes(next.length > 0 ? next : ["catering"])
+                }}
+              >
+                {PROVIDER_TYPES.map((item) => (
+                  <SelectItem key={item} id={item}>
+                    {PROVIDER_LABEL[item]}
+                  </SelectItem>
+                ))}
+              </Select>
+              <p className="text-sm text-zinc-400">Selecciona primero tu(s) giro(s); después elige solo categorías aplicables.</p>
               <CheckboxGroup
                 variant="secondary"
                 value={selected}
                 onChange={setSelected}
                 className="grid gap-3 sm:grid-cols-2"
               >
-                {categories.map((category) => (
+                {(availableCategories.length > 0 ? availableCategories : categories).map((category) => (
                   <Checkbox
                     key={category}
                     value={category}
@@ -296,13 +392,37 @@ export function OnboardingWizard() {
                   </Checkbox>
                 ))}
               </CheckboxGroup>
+              {hasCatering ? (
+              <Switch isSelected={requiresRecipes} onChange={setRequiresRecipes}>
+                <Switch.Content>
+                  <Switch.Control>
+                    <Switch.Thumb />
+                  </Switch.Control>
+                  <span>Mostrar recetas e insumos gastronómicos</span>
+                </Switch.Content>
+              </Switch>
+              ) : null}
+              {(providerTypes.includes("event_venue") || providerTypes.includes("furniture_rental")) ? (
+                <NumberField {...field} minValue={0} value={depositAmount} onChange={setDepositAmount}>
+                  <Label>Depósito en garantía reembolsable (opcional)</Label>
+                  <NumberField.Group>
+                    <NumberField.Input />
+                  </NumberField.Group>
+                </NumberField>
+              ) : null}
+              {providerTypes.includes("event_venue") ? (
+                <p className="text-sm text-zinc-400">
+                  Este giro mostrará enfoque de aforo, turnos y renta de espacio en la micro-landing.
+                </p>
+              ) : null}
             </Card.Content>
           </Card>
           <Card>
             <Card.Header>
-              <Card.Title>Capacidad y contacto</Card.Title>
+              <Card.Title>Contacto y visibilidad pública</Card.Title>
             </Card.Header>
             <Card.Content className="flex flex-col gap-6">
+              {hasCapacity ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <NumberField
                   {...field}
@@ -327,6 +447,7 @@ export function OnboardingWizard() {
                   </NumberField.Group>
                 </NumberField>
               </div>
+              ) : null}
               <TextField
                 {...field}
                 type="tel"

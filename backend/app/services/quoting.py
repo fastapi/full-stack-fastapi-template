@@ -20,6 +20,7 @@ from app.models.enums import (
     OperationStatus,
     PaymentStatus,
     PricingType,
+    ProviderType,
     QuoteStatus,
 )
 from app.models.equipment import EquipmentAsset, PackageEquipmentRule
@@ -79,6 +80,7 @@ from app.services.cost_engine import (
 )
 from app.services.menu_catalog import list_extras, list_packages, quote_for_package
 from app.services.pdf_quote import QuoteDocument, render_quote_pdf
+from app.services.provider_types import has_capacity_provider_type, normalize_provider_types
 from app.services.schedule_catalog import (
     list_photos,
     list_slot_reads,
@@ -237,6 +239,8 @@ async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
         slot for slot in await list_slot_reads(session, tenant.id) if slot.is_active
     ]
     photos = await list_photos(session, tenant.id)
+    provider_types = normalize_provider_types(tenant.provider_types)
+    capacity_enabled = has_capacity_provider_type(provider_types)
     return LandingPage(
         slug=tenant.slug,
         tenant_id=tenant.id,
@@ -256,8 +260,14 @@ async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
         show_prices=tenant.show_prices_public,
         available=bool(tenant.has_active_plan),
         concierge_url=concierge_url(tenant),
-        min_guests=tenant.min_guests,
-        max_guests=tenant.max_guests,
+        provider_type=tenant.provider_type,
+        provider_types=provider_types,
+        has_catering=ProviderType.CATERING.value in provider_types,
+        has_capacity=capacity_enabled,
+        requires_recipes=tenant.requires_recipes,
+        security_deposit_amount=tenant.security_deposit_amount,
+        min_guests=tenant.min_guests if capacity_enabled else 1,
+        max_guests=tenant.max_guests if capacity_enabled else 1000,
         service_duration_minutes=tenant.service_duration_minutes,
     )
 
@@ -271,6 +281,12 @@ def public_profile(page: LandingPage) -> PublicProfile:
         available=page.available,
         show_prices=show,
         message=None if page.available else UNAVAILABLE,
+        provider_type=page.provider_type,
+        provider_types=page.provider_types,
+        has_catering=page.has_catering,
+        has_capacity=page.has_capacity,
+        requires_recipes=page.requires_recipes,
+        security_deposit_amount=page.security_deposit_amount,
         categories=[chip.name for chip in page.categories] + page.tags,
         photos=page.photos,
         gallery_images=page.gallery_images,
@@ -349,6 +365,20 @@ def _chosen_start(data: PublicQuoteIn) -> time | None:
     return parse_clock(data.start_time)
 
 
+def _chosen_setup(data: PublicQuoteIn) -> time | None:
+    if not data.setup_time:
+        return None
+    return parse_clock(data.setup_time)
+
+
+def _duration_hours(start: time, end: time | None, fallback_minutes: int) -> float:
+    end_minutes = _minutes(end) if end is not None else _minutes(start) + fallback_minutes
+    span = end_minutes - _minutes(start)
+    if span <= 0:
+        span = fallback_minutes
+    return max(1.0, span / 60)
+
+
 async def preview_public_quote(
     session: AsyncSession, slug: str, data: PublicQuoteIn
 ) -> PricePreview:
@@ -410,6 +440,7 @@ async def submit_quote_for_tenant(
         event_date=data.event_date,
         event_start=chosen,
         end_time=end_clock(chosen, tenant.service_duration_minutes) if chosen else None,
+        setup_time=_chosen_setup(data),
         slot_id=data.slot_id,
         venue_address=venue,
         guest_count=data.guest_count,
@@ -420,6 +451,7 @@ async def submit_quote_for_tenant(
             "options": list(priced.options),
             "package_name": priced.package_name,
             "package_price": money_text(priced.package_price),
+            "package_quantity": str(data.package_quantity),
             "freight": money_text(priced.freight),
             "freight_name": priced.freight_name,
             "waiter_cost": money_text(priced.waiter_cost),
@@ -562,9 +594,11 @@ def _service_edit(data: QuoteAdjustIn) -> bool:
             data.package_id,
             data.slot_id,
             data.start_time,
+            data.setup_time,
             data.event_date,
             data.selected_options,
             data.extras,
+            data.package_quantity,
             data.manual_total,
         )
     )
@@ -656,6 +690,8 @@ def _service_input(quote: Quote, data: QuoteAdjustIn) -> PublicQuoteIn:
         event_date=data.event_date or quote.event_date,
         slot_id=data.slot_id or quote.slot_id,
         guest_count=data.guest_count or quote.guest_count,
+        package_quantity=data.package_quantity
+        or float(quote.selected_extras_json.get("package_quantity", 1) or 1),
         full_name="Cliente",
         phone="+520000000000",
         whatsapp_phone="+520000000000",
@@ -669,6 +705,7 @@ def _service_input(quote: Quote, data: QuoteAdjustIn) -> PublicQuoteIn:
         else _stored_extra_inputs(quote.selected_extras_json.get("items")),
         delivery_zone_id=quote.delivery_zone_id,
         start_time=start,
+        setup_time=data.setup_time or clock_text(quote.setup_time) or None,
     )
 
 
@@ -703,6 +740,7 @@ async def rewrite_quote(
     quote.end_time = (
         end_clock(chosen, tenant.service_duration_minutes) if chosen else None
     )
+    quote.setup_time = _chosen_setup(payload)
     quote.slot_id = payload.slot_id
     quote.guest_count = payload.guest_count
     quote.waiters_count = priced.waiters
@@ -712,6 +750,7 @@ async def rewrite_quote(
         "options": list(priced.options),
         "package_name": priced.package_name,
         "package_price": money_text(priced.package_price),
+        "package_quantity": str(payload.package_quantity),
         "freight": money_text(priced.freight),
         "freight_name": priced.freight_name,
         "waiter_cost": money_text(priced.waiter_cost),
@@ -894,6 +933,7 @@ async def convert_quote(
         event_date=quote.event_date,
         event_start=quote.event_start,
         end_time=quote.end_time,
+        setup_time=quote.setup_time,
         slot_id=quote.slot_id,
         guest_count=quote.guest_count,
         total_amount=quote.total_amount,
@@ -945,8 +985,14 @@ async def _price_event(
         package.id,
         QuoteIn(
             guest_count=data.guest_count,
+            package_quantity=data.package_quantity,
             selected_options=data.selected_options,
             extras=data.extras,
+        ),
+        duration_hours=_duration_hours(
+            start,
+            end_clock(start, tenant.service_duration_minutes),
+            tenant.service_duration_minutes,
         ),
     )
     extras = _extra_lines(await list_extras(session, tenant.id), data)
@@ -963,6 +1009,8 @@ async def _price_event(
         Decimal("0"),
     )
     waiters = waiter_count(data.guest_count, tenant.waiter_ratio)
+    if not has_capacity_provider_type(tenant.provider_types) and tenant.waiter_ratio <= 0:
+        waiters = 0
     waiter_cost = as_money(Decimal(waiters) * tenant.waiter_cost_per_event)
     freight = zone.freight_cost if zone is not None else Decimal("0.00")
     subtotal = as_money(quoted.price + waiter_cost + freight + equipment_total)
@@ -991,7 +1039,7 @@ async def _price_event(
         discount=discount,
         tax=tax,
         total=total,
-        cogs=quoted.cogs,
+        cogs=quoted.cogs if tenant.requires_recipes else Decimal("0.00"),
         explosion=needs,
         slot_label=_booked_label(slot, start, tenant),
     )
@@ -1015,6 +1063,20 @@ async def _active_package(
 
 
 def _check_guests(tenant: Tenant, package: PackageRead, guests: int) -> None:
+    if not has_capacity_provider_type(tenant.provider_types):
+        if guests < 1 or guests > 1000:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Los invitados deben estar entre 1 y 1000",
+            )
+        return
+    if package.pricing_type in {PricingType.PER_EVENT, PricingType.PER_HOUR}:
+        if guests > tenant.max_guests:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"El máximo de invitados es {tenant.max_guests}",
+            )
+        return
     minimum = max(tenant.min_guests, package.min_guests)
     if guests < minimum:
         raise HTTPException(
@@ -1244,6 +1306,7 @@ def _public_out(
         event_date=quote.event_date,
         slot_label=slot,
         guest_count=quote.guest_count,
+        setup_time=quote.setup_time,
         subtotal=quote.subtotal if show else None,
         discount_amount=quote.discount_amount if show else None,
         tax_amount=quote.tax_amount if show else None,
@@ -1299,6 +1362,7 @@ async def _detail(session: AsyncSession, tenant_id: UUID, quote: Quote) -> Quote
         slot_label=slot_text,
         start_time=start_time,
         end_time=end_time,
+        setup_time=clock_text(quote.setup_time),
         venue_address=quote.venue_address,
         guest_count=quote.guest_count,
         waiters_count=quote.waiters_count,
@@ -1423,6 +1487,7 @@ def _public_package(package: PackageRead, show: bool) -> PublicPackage:
         description=package.description,
         photo_url=package.photo_url,
         gallery_images=package.gallery_images,
+        pricing_type=package.pricing_type,
         min_guests=package.min_guests,
         base_price_per_guest=package.base_price_per_guest if show else None,
         groups=[

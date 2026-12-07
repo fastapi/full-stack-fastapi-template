@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from app.api.deps import CurrentActiveTenant, SessionDep, require_active_plan
 from app.models import Tenant
 from app.services.onboarding_service import update_business_profile
+from app.services.provider_types import normalize_provider_types
 
 router = APIRouter(
     prefix="/operations",
@@ -28,6 +29,10 @@ class BusinessProfile(BaseModel):
     show_prices_public: bool
     service_duration_minutes: int
     travel_buffer_minutes: int
+    provider_types: list[str]
+    requires_recipes: bool
+    security_deposit_amount: float
+    category_tags: list[str]
 
 
 class BusinessProfileUpdate(BaseModel):
@@ -42,6 +47,10 @@ class BusinessProfileUpdate(BaseModel):
     show_prices_public: bool = True
     service_duration_minutes: int = Field(default=120, ge=30, le=720)
     travel_buffer_minutes: int = Field(default=60, ge=0, le=360)
+    provider_types: list[str] = Field(default_factory=lambda: ["catering"])
+    requires_recipes: bool = True
+    security_deposit_amount: float = 0
+    category_tags: list[str] = Field(default_factory=list)
 
 
 def _profile(tenant: Tenant) -> BusinessProfile:
@@ -61,6 +70,10 @@ def _profile(tenant: Tenant) -> BusinessProfile:
         show_prices_public=tenant.show_prices_public,
         service_duration_minutes=tenant.service_duration_minutes,
         travel_buffer_minutes=tenant.travel_buffer_minutes,
+        provider_types=normalize_provider_types(tenant.provider_types),
+        requires_recipes=tenant.requires_recipes,
+        security_deposit_amount=float(tenant.security_deposit_amount),
+        category_tags=list(tenant.category_tags),
     )
 
 
@@ -94,5 +107,9 @@ async def patch_profile(
         show_prices_public=body.show_prices_public,
         service_duration_minutes=body.service_duration_minutes,
         travel_buffer_minutes=body.travel_buffer_minutes,
+        provider_types=body.provider_types,
+        requires_recipes=body.requires_recipes,
+        security_deposit_amount=body.security_deposit_amount,
+        category_tags=body.category_tags,
     )
     return _profile(saved)

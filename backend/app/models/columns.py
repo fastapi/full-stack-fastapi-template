@@ -37,7 +37,13 @@ def fk(
     )
 
 
-def enum_column(enum_cls: type[StrEnum], name: str, *, nullable: bool = False) -> Any:
+def enum_column(
+    enum_cls: type[StrEnum],
+    name: str,
+    *,
+    nullable: bool = False,
+    server_default: str | None = None,
+) -> Any:
     enum_type = _ENUMS.get(name)
     if enum_type is None:
         enum_type = SAEnum(
@@ -48,11 +54,15 @@ def enum_column(enum_cls: type[StrEnum], name: str, *, nullable: bool = False) -
             values_callable=lambda members: [member.value for member in members],
         )
         _ENUMS[name] = enum_type
-    return Column(enum_type, nullable=nullable)
+    default = text(f"'{server_default}'") if server_default is not None else None
+    return Column(enum_type, nullable=nullable, server_default=default)
 
 
-def money_column(*, nullable: bool = False) -> Any:
-    default = None if nullable else text("0")
+def money_column(*, nullable: bool = False, server_default: str | None = None) -> Any:
+    if server_default is not None:
+        default = text(server_default)
+    else:
+        default = None if nullable else text("0")
     return Column(Numeric(12, 2), nullable=nullable, server_default=default)
 
 

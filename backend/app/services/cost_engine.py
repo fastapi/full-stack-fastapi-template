@@ -134,6 +134,9 @@ def recipe_cost(
 def quote_package(
     *,
     guest_count: int,
+    package_quantity: float,
+    duration_hours: float,
+    pricing_type: PricingType,
     base_price_per_guest: Decimal,
     groups: Sequence[PackageGroup],
     selected_options: Mapping[UUID, Sequence[UUID]],
@@ -144,6 +147,10 @@ def quote_package(
     """Price a package and return the ingredient explosion ready for the Kardex."""
     if guest_count < 1:
         raise CostError("Indica al menos un invitado")
+    if package_quantity <= 0:
+        raise CostError("La cantidad del paquete debe ser mayor a cero")
+    if duration_hours <= 0:
+        raise CostError("La duración debe ser mayor a cero")
     if base_price_per_guest < 0:
         raise CostError("El precio base no puede ser negativo")
 
@@ -186,9 +193,21 @@ def quote_package(
     )
     per_guest = base_price_per_guest + option_extra + extra_per_guest
     guests = Decimal(guest_count)
+    quantity = Decimal(str(package_quantity))
+    hours = Decimal(str(duration_hours))
+    if pricing_type is PricingType.PER_GUEST:
+        package_total = per_guest * guests
+    elif pricing_type is PricingType.PER_EVENT:
+        package_total = base_price_per_guest
+    elif pricing_type is PricingType.PER_HOUR:
+        package_total = base_price_per_guest * hours
+    elif pricing_type is PricingType.PER_UNIT:
+        package_total = base_price_per_guest * quantity
+    else:
+        raise CostError("El tipo de cobro del paquete no es válido")
     return PackageQuote(
         cogs=as_money(sum((line.cost for line in _merge(needs)), Decimal("0"))),
-        price=as_money(per_guest * guests + extra_per_unit),
+        price=as_money(package_total + extra_per_unit),
         price_per_guest=as_money(per_guest),
         explosion=_merge(needs),
     )

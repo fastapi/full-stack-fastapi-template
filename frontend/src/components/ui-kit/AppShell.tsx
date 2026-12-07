@@ -29,43 +29,60 @@ import { Button, Input } from "@/ui/controls"
 
 type Item = { to: string; label: string; icon: ReactNode }
 
-const groups: { title: string; items: Item[] }[] = [
-  {
-    title: "Operación",
-    items: [
-      { to: "/calendario", label: "Calendario", icon: <Calendar width={18} height={18} /> },
-      { to: "/reservations", label: "Reservaciones", icon: <ListUl width={18} height={18} /> },
-      { to: "/quotes", label: "Cotizaciones", icon: <FileText width={18} height={18} /> },
-      { to: "/pos", label: "Punto de Venta (POS)", icon: <ShoppingBag width={18} height={18} /> },
-    ],
-  },
-  {
-    title: "Menú y Costos",
-    items: [
-      { to: "/menu/recipes", label: "Recetas y Costeo", icon: <Cup width={18} height={18} /> },
-      { to: "/menu/packages", label: "Paquetes", icon: <Box width={18} height={18} /> },
-      { to: "/menu/groups", label: "Grupos de variantes", icon: <LayoutCells width={18} height={18} /> },
-      { to: "/menu/extras", label: "Extras", icon: <Cookie width={18} height={18} /> },
-      { to: "/menu/categories", label: "Categorías", icon: <Tag width={18} height={18} /> },
-    ],
-  },
-  {
-    title: "Recursos",
-    items: [
-      { to: "/warehouses", label: "Almacenes e insumos", icon: <Boxes3 width={18} height={18} /> },
-      { to: "/ingredients", label: "Insumos", icon: <ListUl width={18} height={18} /> },
-      { to: "/equipment", label: "Equipo y mantelería", icon: <Factory width={18} height={18} /> },
-      { to: "/suppliers", label: "Proveedores", icon: <Car width={18} height={18} /> },
-    ],
-  },
-  {
-    title: "Administración",
-    items: [
-      { to: "/reports", label: "Reportes", icon: <ChartColumn width={18} height={18} /> },
-      { to: "/settings", label: "Configuración", icon: <Gear width={18} height={18} /> },
-    ],
-  },
-]
+function navGroups(providerTypes: string[], requiresRecipes: boolean): { title: string; items: Item[] }[] {
+  const hasCatering = providerTypes.includes("catering")
+  const venue = providerTypes.includes("event_venue")
+  const catalogTitle = venue ? "Renta y Paquetes" : "Catálogo y Paquetes"
+  const packageLabel = venue ? "Paquetes de renta" : "Paquetes y servicios"
+  const extrasLabel = venue ? "Servicios adicionales" : "Adicionales / Extras"
+  const resourcesLabel = venue ? "Mobiliario e instalaciones" : "Inventario y equipo"
+  return [
+    {
+      title: "Operación",
+      items: [
+        { to: "/calendario", label: "Calendario", icon: <Calendar width={18} height={18} /> },
+        { to: "/reservations", label: "Reservaciones", icon: <ListUl width={18} height={18} /> },
+        { to: "/quotes", label: "Cotizaciones", icon: <FileText width={18} height={18} /> },
+        { to: "/pos", label: "Punto de Venta (POS)", icon: <ShoppingBag width={18} height={18} /> },
+      ],
+    },
+    hasCatering
+      ? {
+          title: "Menú y Costos",
+          items: [
+            ...(requiresRecipes ? [{ to: "/menu/recipes", label: "Recetas y Costeo", icon: <Cup width={18} height={18} /> }] : []),
+            { to: "/menu/packages", label: "Paquetes", icon: <Box width={18} height={18} /> },
+            ...(requiresRecipes ? [{ to: "/menu/groups", label: "Grupos de variantes", icon: <LayoutCells width={18} height={18} /> }] : []),
+            { to: "/menu/extras", label: "Extras", icon: <Cookie width={18} height={18} /> },
+            { to: "/menu/categories", label: "Categorías", icon: <Tag width={18} height={18} /> },
+          ],
+        }
+      : {
+          title: catalogTitle,
+          items: [
+            { to: "/menu/packages", label: packageLabel, icon: <Box width={18} height={18} /> },
+            { to: "/menu/extras", label: extrasLabel, icon: <Cookie width={18} height={18} /> },
+            { to: "/equipment", label: resourcesLabel, icon: <Factory width={18} height={18} /> },
+          ],
+        },
+    {
+      title: "Recursos",
+      items: [
+        { to: "/warehouses", label: "Almacenes e insumos", icon: <Boxes3 width={18} height={18} /> },
+        ...(requiresRecipes ? [{ to: "/ingredients", label: "Insumos", icon: <ListUl width={18} height={18} /> }] : []),
+        { to: "/equipment", label: "Equipo y mantelería", icon: <Factory width={18} height={18} /> },
+        { to: "/suppliers", label: "Proveedores", icon: <Car width={18} height={18} /> },
+      ],
+    },
+    {
+      title: "Administración",
+      items: [
+        { to: "/reports", label: "Reportes", icon: <ChartColumn width={18} height={18} /> },
+        { to: "/settings", label: "Configuración", icon: <Gear width={18} height={18} /> },
+      ],
+    },
+  ]
+}
 
 const dashboardItem: Item = { to: "/", label: "Dashboard", icon: <House width={18} height={18} /> }
 
@@ -92,7 +109,8 @@ export function AppShell({ session, children }: { session: Session; children: Re
   const [search, setSearch] = useState("")
   const landing = session.slug ? `${session.public_base_url || ""}/c/${session.slug}` : ""
   const initial = (session.business_name || "I").slice(0, 1).toUpperCase()
-  const catalog = [dashboardItem, ...groups.flatMap((group) => group.items)]
+  const dynamicGroups = navGroups(session.provider_types || [session.provider_type || "catering"], session.requires_recipes ?? true)
+  const catalog = [dashboardItem, ...dynamicGroups.flatMap((group) => group.items)]
 
   function goSearch() {
     const needle = search.trim().toLowerCase()
@@ -125,11 +143,11 @@ export function AppShell({ session, children }: { session: Session; children: Re
           </div>
           {collapsed ? (
             <div className="flex flex-col gap-1">
-              {groups.flatMap((group) => group.items.map((item) => <NavItem key={item.to} item={item} collapsed />))}
+              {dynamicGroups.flatMap((group) => group.items.map((item) => <NavItem key={item.to} item={item} collapsed />))}
             </div>
           ) : (
-            <Accordion defaultExpandedKeys={groups.map((group) => group.title)}>
-              {groups.map((group) => (
+            <Accordion defaultExpandedKeys={dynamicGroups.map((group) => group.title)}>
+              {dynamicGroups.map((group) => (
                 <Accordion.Item key={group.title} id={group.title}>
                   <Accordion.Heading>
                     <Accordion.Trigger>
@@ -205,7 +223,7 @@ export function AppShell({ session, children }: { session: Session; children: Re
               </a>
             ) : null}
             <NotificationBell />
-            <span className="inline-flex h-10 items-center whitespace-nowrap rounded-full border border-zinc-800 bg-background-tertiary px-3 text-sm text-zinc-100">
+            <span className="inline-flex h-10 max-w-[180px] items-center truncate whitespace-nowrap rounded-full border border-zinc-800 bg-background-tertiary px-3 text-sm text-zinc-100">
               {session.business_name}
             </span>
             <Dropdown>

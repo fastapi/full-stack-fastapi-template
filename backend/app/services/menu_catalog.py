@@ -325,6 +325,7 @@ async def list_packages(session: AsyncSession, tenant_id: UUID) -> list[PackageR
                 description=package.description,
                 photo_url=package.photo_url,
                 gallery_images=_gallery_urls(package.gallery_images, package.photo_url),
+                pricing_type=package.pricing_type,
                 base_price_per_guest=package.base_price_per_guest,
                 min_guests=package.min_guests,
                 is_active=package.is_active,
@@ -347,6 +348,7 @@ async def create_package(
         category_id=data.category_id,
         name=clean_name(data.name),
         description=clean_text(data.description),
+        pricing_type=data.pricing_type,
         base_price_per_guest=clean_money(data.base_price_per_guest, "El precio base"),
         min_guests=_min_guests(data.min_guests),
         is_active=data.is_active,
@@ -390,6 +392,8 @@ async def update_package(
         row.base_price_per_guest = clean_money(
             data.base_price_per_guest, "El precio base"
         )
+    if "pricing_type" in fields and data.pricing_type is not None:
+        row.pricing_type = data.pricing_type
     if "min_guests" in fields and data.min_guests is not None:
         row.min_guests = _min_guests(data.min_guests)
     if "is_active" in fields and data.is_active is not None:
@@ -675,6 +679,8 @@ async def quote_for_package(
     tenant_id: UUID,
     package_id: UUID,
     data: QuoteIn,
+    *,
+    duration_hours: float = 1,
 ) -> QuoteRead:
     package = await _package_read(session, tenant_id, package_id)
     recipes = await _recipes(session, tenant_id)
@@ -725,6 +731,9 @@ async def quote_for_package(
     try:
         quoted = quote_package(
             guest_count=data.guest_count,
+            package_quantity=data.package_quantity,
+            duration_hours=duration_hours,
+            pricing_type=package.pricing_type,
             base_price_per_guest=package.base_price_per_guest,
             groups=groups,
             selected_options=data.selected_options,
@@ -1088,8 +1097,17 @@ async def _require_category(session: AsyncSession, category_id: UUID) -> None:
         )
 
 
-async def list_service_categories(session: AsyncSession) -> list[CategoryRead]:
+async def list_service_categories(
+    session: AsyncSession, provider_types: list[str] | None = None
+) -> list[CategoryRead]:
     rows = [row for row in await _category_rows(session) if row.is_active]
+    allowed = set(provider_types or [])
+    if allowed:
+        rows = [
+            row
+            for row in rows
+            if row.provider_type is None or row.provider_type in allowed
+        ]
     rows.sort(key=lambda row: row.name.lower())
     return [CategoryRead(id=row.id, name=row.name, slug=row.slug) for row in rows]
 

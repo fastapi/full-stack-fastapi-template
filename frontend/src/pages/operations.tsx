@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 
-import { api, money, patchBody } from "@/api"
+import { api, money, patchBody, type ProviderType } from "@/api"
 import { GalleryManager, type GalleryItem } from "@/components/GalleryManager"
 import { EditorLayout } from "@/components/master/EditorLayout"
 import { DataTableCard as MasterTable, SettingsActions as FormActions, SettingsField as FormRow, SettingsSection as FormSection, SettingsSectionForm as SettingsShell } from "@/components/ui-kit"
@@ -1346,6 +1346,37 @@ type BusinessProfile = {
   show_prices_public: boolean
   service_duration_minutes: number
   travel_buffer_minutes: number
+  provider_types: ProviderType[]
+  requires_recipes: boolean
+  security_deposit_amount: number
+  category_tags: string[]
+}
+
+const PROVIDER_TYPES: ProviderType[] = [
+  "catering",
+  "event_venue",
+  "decoration",
+  "furniture_rental",
+  "audio_lighting",
+  "floral_design",
+  "bar_mixology",
+  "photo_video",
+]
+const CAPACITY_PROVIDER_TYPES = new Set<ProviderType>([
+  "catering",
+  "event_venue",
+  "furniture_rental",
+  "bar_mixology",
+])
+const CATEGORY_BY_PROVIDER: Record<ProviderType, string[]> = {
+  catering: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
+  event_venue: ["Terraza al aire libre", "Salón cerrado", "Jardín de eventos", "Hacienda / Quinta", "Rooftop"],
+  decoration: ["Decoración temática", "Ambientación de bodas", "Backdrops y arcos", "Mesa de dulces / postres", "Globoflexia"],
+  furniture_rental: ["Sillas y mesas", "Salas lounge", "Periqueras", "Carpas y toldos", "Mantelería y loza"],
+  audio_lighting: ["Audio e iluminación", "DJ en vivo", "Iluminación arquitectónica", "Pantallas LED / Pista iluminada"],
+  floral_design: ["Arreglos florales", "Centros de mesa", "Ramos y boutonnieres", "Instalaciones florales"],
+  bar_mixology: ["Barra libre nacional/internacional", "Mixología de autor", "Barra de café / carajillos", "Barras sin alcohol"],
+  photo_video: ["Fotografía de evento", "Video cinematográfico", "Cabina fotográfica / 360°", "Dron"],
 }
 
 type ScheduleSlot = {
@@ -1457,10 +1488,38 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
     setForm((current) => (current ? { ...current, [key]: value } : current))
   }
 
+  function providerLabel(value: ProviderType): string {
+    switch (value) {
+      case "catering":
+        return "Catering y Banquetes"
+      case "event_venue":
+        return "Terrazas y Salones de Eventos"
+      case "decoration":
+        return "Decoración y Ambientación"
+      case "furniture_rental":
+        return "Mobiliario y Carpas"
+      case "audio_lighting":
+        return "Audio e Iluminación"
+      case "floral_design":
+        return "Floristería"
+      case "bar_mixology":
+        return "Barras y Coctelería"
+      case "photo_video":
+        return "Fotografía y Video"
+    }
+  }
+
   function reset() {
     if (profile.data) setForm({ ...profile.data })
     setError("")
   }
+
+  const selectedProviderTypes = form?.provider_types ?? ["catering"]
+  const hasCatering = selectedProviderTypes.includes("catering")
+  const hasCapacity = selectedProviderTypes.some((item) => CAPACITY_PROVIDER_TYPES.has(item))
+  const availableCategories = Array.from(
+    new Set(selectedProviderTypes.flatMap((item) => CATEGORY_BY_PROVIDER[item] ?? [])),
+  )
 
   const save = useMutation({
     mutationFn: () => {
@@ -1471,14 +1530,18 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
           address: form.address,
           whatsapp_phone: form.whatsapp_phone,
           contact_phone: form.contact_phone,
-          min_guests: Number(form.min_guests),
-          max_guests: Number(form.max_guests),
+          min_guests: Number(hasCapacity ? form.min_guests : 1),
+          max_guests: Number(hasCapacity ? form.max_guests : 1000),
           accepts_cash: form.accepts_cash,
           accepts_transfer: form.accepts_transfer,
           transfer_instructions: form.transfer_instructions,
           show_prices_public: form.show_prices_public,
           service_duration_minutes: Number(form.service_duration_minutes),
           travel_buffer_minutes: Number(form.travel_buffer_minutes),
+          provider_types: form.provider_types,
+          requires_recipes: hasCatering ? form.requires_recipes : false,
+          security_deposit_amount: Number(form.security_deposit_amount ?? 0),
+          category_tags: form.category_tags.filter((item) => availableCategories.includes(item)),
         }),
       )
     },
@@ -1571,24 +1634,86 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
             title="Capacidad y cobro"
             description="Límites de invitados y las instrucciones que ve el cliente al pagar por transferencia."
           >
-            <FormRow label="Mínimo de invitados">
-              <Input
+            <FormRow label="Giro del proveedor">
+              <Select
                 hideLabel
-                label="Mínimo de invitados"
-                type="number"
-                value={String(form.min_guests)}
-                onValueChange={(value) => update("min_guests", Number(value))}
-              />
+                label="Giro del proveedor"
+                selectionMode="multiple"
+                selectedKeys={form.provider_types}
+                getKeyLabel={(key) => providerLabel(key as ProviderType)}
+                onSelectionChange={(keys) => {
+                  const next = keys.filter((item): item is ProviderType =>
+                    PROVIDER_TYPES.includes(item as ProviderType),
+                  )
+                  const provider_types: ProviderType[] =
+                    next.length > 0 ? next : ["catering"]
+                  update("provider_types", provider_types)
+                  update(
+                    "category_tags",
+                    form.category_tags.filter((item) =>
+                      new Set(provider_types.flatMap((key) => CATEGORY_BY_PROVIDER[key] ?? [])).has(item),
+                    ),
+                  )
+                  if (!provider_types.includes("catering")) update("requires_recipes", false)
+                }}
+              >
+                {PROVIDER_TYPES.map((item) => (
+                  <SelectItem id={item} key={item}>
+                    {providerLabel(item)}
+                  </SelectItem>
+                ))}
+              </Select>
             </FormRow>
-            <FormRow label="Máximo de invitados">
-              <Input
-                hideLabel
-                label="Máximo de invitados"
-                type="number"
-                value={String(form.max_guests)}
-                onValueChange={(value) => update("max_guests", Number(value))}
-              />
+            <FormRow label="Categorías de servicio">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {availableCategories.map((category) => (
+                  <label key={category} className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 px-3 py-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={form.category_tags.includes(category)}
+                      onChange={(event) =>
+                        update(
+                          "category_tags",
+                          event.target.checked
+                            ? [...form.category_tags, category]
+                            : form.category_tags.filter((item) => item !== category),
+                        )
+                      }
+                    />
+                    <span>{category}</span>
+                  </label>
+                ))}
+              </div>
             </FormRow>
+            {hasCatering ? (
+            <FormRow label="Recetas e insumos">
+              <Switch isSelected={form.requires_recipes} onValueChange={(value) => update("requires_recipes", value)}>
+                Mostrar módulos gastronómicos
+              </Switch>
+            </FormRow>
+            ) : null}
+            {hasCapacity ? (
+              <>
+                <FormRow label="Mínimo de invitados">
+                  <Input
+                    hideLabel
+                    label="Mínimo de invitados"
+                    type="number"
+                    value={String(form.min_guests)}
+                    onValueChange={(value) => update("min_guests", Number(value))}
+                  />
+                </FormRow>
+                <FormRow label="Máximo de invitados">
+                  <Input
+                    hideLabel
+                    label="Máximo de invitados"
+                    type="number"
+                    value={String(form.max_guests)}
+                    onValueChange={(value) => update("max_guests", Number(value))}
+                  />
+                </FormRow>
+              </>
+            ) : null}
             <FormRow label="Efectivo">
               <Switch isSelected={form.accepts_cash} onValueChange={(value) => update("accepts_cash", value)}>
                 Acepta efectivo
@@ -1638,6 +1763,16 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
                 </Chip>
               </div>
             </FormRow>
+            {(form.provider_types.includes("event_venue") || form.provider_types.includes("furniture_rental")) ? (
+              <FormRow label="Depósito en garantía">
+                <Input
+                  hideLabel
+                  label="Depósito en garantía reembolsable"
+                  value={String(form.security_deposit_amount ?? 0)}
+                  onValueChange={(value) => update("security_deposit_amount", Number(value || 0))}
+                />
+              </FormRow>
+            ) : null}
           </FormSection>
           {error ? <p className="text-sm text-rose-400">{error}</p> : null}
           <FormActions onSave={() => save.mutateAsync()} cancelTo="/" saving={save.isPending} />

@@ -57,6 +57,8 @@
       packageId: "",
       packageName: "",
       packagePrice: 0,
+      packagePricing: "PER_GUEST",
+      packageQuantity: 1,
       guests: config.minGuests,
       counts: {},
       extraQty: {},
@@ -115,11 +117,13 @@
         this.categoryId = id
         this.categoryName = name
       },
-      pickPackage(id, name, price) {
+      pickPackage(id, name, price, pricing) {
         if (this.packageId !== id) this.counts = {}
         this.packageId = id
         this.packageName = name
         this.packagePrice = Number(price || 0)
+        this.packagePricing = pricing || "PER_GUEST"
+        this.packageQuantity = 1
       },
       qty(group, recipe) {
         return (this.counts[group] && this.counts[group][recipe]) || 0
@@ -153,7 +157,11 @@
       },
       estimate() {
         if (!this.showPrices || !this.packageId) return 0
-        let total = this.packagePrice * Number(this.guests || 0)
+        let total = 0
+        if (this.packagePricing === "PER_EVENT") total = this.packagePrice
+        else if (this.packagePricing === "PER_HOUR") total = this.packagePrice
+        else if (this.packagePricing === "PER_UNIT") total = this.packagePrice * Number(this.packageQuantity || 1)
+        else total = this.packagePrice * Number(this.guests || 0)
         document.querySelectorAll("[data-extra]").forEach((node) => {
           const qty = this.extraAmount(node.dataset.extra)
           if (qty <= 0 || !this.extraVisible(node.dataset.categories || "")) return
@@ -342,11 +350,16 @@
           <div class="text-left">
             <span class="text-lg font-semibold text-white">{{ package.name }}</span>
             <span class="block text-sm text-zinc-400">{{ package.category_name }} · mínimo {{ package.min_guests }}</span>
-            {% if page.show_prices %}<span class="block text-base text-[#FACC15]">{{ package.base_price_per_guest | pesos }} por persona</span>{% endif %}
+            {% if page.show_prices %}
+            <span class="block text-base text-[#FACC15]">
+              {{ package.base_price_per_guest | pesos }}
+              {% if package.pricing_type.value == 'PER_EVENT' %}por evento{% elif package.pricing_type.value == 'PER_HOUR' %}por hora{% elif package.pricing_type.value == 'PER_UNIT' %}por pieza{% else %}por persona{% endif %}
+            </span>
+            {% endif %}
           </div>
           {% if package.description %}<p class="mt-2 text-sm text-zinc-400">{{ package.description }}</p>{% endif %}
           <div class="mt-4 flex justify-end">
-            <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold" :class="packageId === '{{ package.id }}' ? 'bg-[#FACC15] text-[#060604]' : 'border border-zinc-700 text-white'" @click='pickPackage("{{ package.id }}", {{ package.name | tojson }}, "{{ package.base_price_per_guest }}")'>
+            <button type="button" class="rounded-xl px-4 py-2 text-sm font-semibold" :class="packageId === '{{ package.id }}' ? 'bg-[#FACC15] text-[#060604]' : 'border border-zinc-700 text-white'" @click='pickPackage("{{ package.id }}", {{ package.name | tojson }}, "{{ package.base_price_per_guest }}", "{{ package.pricing_type.value }}")'>
               <span x-show="packageId !== '{{ package.id }}'">Seleccionar servicio</span>
               <span x-show="packageId === '{{ package.id }}'">Seleccionado ✓</span>
             </button>
@@ -376,9 +389,26 @@
         </article>
         {% endfor %}
         <div class="space-y-5" x-show="packageId" x-transition>
-        <label class="block text-sm font-medium text-zinc-200">Invitados
+        {% if page.has_capacity %}
+        <label class="block text-sm font-medium text-zinc-200">
+          {% if page.has_catering %}
+          Número de invitados
+          {% else %}
+          Aforo estimado de invitados
+          {% endif %}
           <input name="guest_count" type="number" min="{{ page.min_guests }}" max="{{ page.max_guests }}" x-model.number="guests">
         </label>
+        {% else %}
+        <input type="hidden" name="guest_count" value="1">
+        {% endif %}
+        {% if 'event_venue' in page.provider_types and page.has_capacity %}
+        <p class="text-sm text-zinc-400">Capacidad máxima del lugar: {{ page.max_guests }} invitados.</p>
+        {% endif %}
+        <label class="block text-sm font-medium text-zinc-200" x-show="packagePricing === 'PER_UNIT'">
+          Cantidad de paquetes / piezas
+          <input name="package_quantity" type="number" min="1" x-model.number="packageQuantity">
+        </label>
+        <input type="hidden" name="package_quantity" :value="packageQuantity" x-show="packagePricing !== 'PER_UNIT'">
         <div class="space-y-3">
           <h3 class="text-base font-semibold text-white">Extras</h3>
           {% for extra in page.extras %}
@@ -423,7 +453,11 @@
         <input type="hidden" name="whatsapp_phone" :value="phone">
         <label class="block text-sm font-medium text-zinc-200">Correo electrónico<input name="email" type="email"></label>
         <label class="block text-sm font-medium text-zinc-200">Dirección o colonia del evento<input name="venue_address" required></label>
+        <label class="block text-sm font-medium text-zinc-200" x-show="{{ 'false' if page.has_catering else 'true' }}">Hora de montaje / acceso (opcional)<input name="setup_time" type="time"></label>
         <label class="block text-sm font-medium text-zinc-200">Notas adicionales<textarea name="special_requests" rows="3"></textarea></label>
+        {% if 'event_venue' in page.provider_types and page.security_deposit_amount > 0 %}
+        <p class="text-sm text-zinc-300">Depósito en garantía reembolsable: {{ page.security_deposit_amount | pesos }}</p>
+        {% endif %}
         {% if page.zones %}
         <label class="block text-sm font-medium text-zinc-200">Zona de entrega
           <select name="delivery_zone_id">

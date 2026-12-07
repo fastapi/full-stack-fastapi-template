@@ -18,17 +18,37 @@ class MovementType(StrEnum):
     ADJUSTMENT = "ADJUSTMENT"
 
 
+class ProviderType(StrEnum):
+    CATERING = "catering"
+    EVENT_VENUE = "event_venue"
+    DECORATION = "decoration"
+    FURNITURE_RENTAL = "furniture_rental"
+    AUDIO_LIGHTING = "audio_lighting"
+    FLORAL_DESIGN = "floral_design"
+    BAR_MIXOLOGY = "bar_mixology"
+    PHOTO_VIDEO = "photo_video"
+
+
 class EquipmentCategory(StrEnum):
     MANTELERIA = "Manteleria"
     MOBILIARIO = "Mobiliario"
     LOZA = "Loza"
     CALENTAMIENTO = "Calentamiento"
     CRISTALERIA = "Cristaleria"
+    DECORACION = "Decoracion"
+    ILUMINACION = "Iluminacion"
+    AUDIO = "Audio"
+    CARPAS = "Carpas"
+    FLORISTERIA = "Floristeria"
+    INSTALACIONES = "Instalaciones"
+    OTROS = "Otros"
 
 
 class PricingType(StrEnum):
     PER_GUEST = "PER_GUEST"
     PER_UNIT = "PER_UNIT"
+    PER_EVENT = "PER_EVENT"
+    PER_HOUR = "PER_HOUR"
 
 
 class LeadSource(StrEnum):

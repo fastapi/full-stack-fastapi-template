@@ -3,6 +3,7 @@
 import logging
 import re
 from datetime import time
+from decimal import Decimal
 from pathlib import Path
 
 from fastapi import BackgroundTasks, HTTPException, Request, UploadFile, status
@@ -12,12 +13,18 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.api.deps import get_current_tenant
 from app.core.nuna_auth import organization_from_claims, read_session_claims
 from app.models import ServiceScheduleSlot, Tenant, Warehouse
+from app.models.enums import ProviderType
 from app.schemas.catalog import CategoryRead
 from app.services import nuna_client
 from app.services.catalog_common import clean_phone
 from app.services.impersonation import impersonated_name
 from app.services.menu_catalog import list_service_categories
 from app.services.menu_photos import save_tenant_logo, uploads_root
+from app.services.provider_types import (
+    has_capacity_provider_type,
+    has_catering,
+    normalize_provider_types,
+)
 from app.services.slug import RESERVED_SLUGS, next_available_slug, slugify
 
 logger = logging.getLogger(__name__)
@@ -70,8 +77,10 @@ async def preview_slug(
     return next_available_slug(business_name, taken), None
 
 
-async def load_categories(session: AsyncSession) -> list[CategoryRead]:
-    return await list_service_categories(session)
+async def load_categories(
+    session: AsyncSession, provider_types: list[str] | None = None
+) -> list[CategoryRead]:
+    return await list_service_categories(session, provider_types)
 
 
 def day_labels() -> tuple[tuple[int, str], ...]:
@@ -97,6 +106,9 @@ async def complete_onboarding(
     accepts_transfer: bool,
     transfer_instructions: str,
     logo: UploadFile | None,
+    provider_types: list[str] | None = None,
+    requires_recipes: bool | None = None,
+    security_deposit_amount: Decimal = Decimal("0.00"),
     tasks: BackgroundTasks | None = None,
 ) -> str:
     name = business_name.strip()
@@ -174,9 +186,6 @@ async def complete_onboarding(
     tenant.rfc = cleaned_rfc
     tenant.address = cleaned_address
     tenant.logo_url = logo_url
-    tenant.category_tags = categories
-    tenant.min_guests = min_guests
-    tenant.max_guests = max_guests
     tenant.whatsapp_phone = whatsapp
     tenant.contact_phone = contact
     tenant.show_prices_public = show_prices_public
@@ -186,6 +195,27 @@ async def complete_onboarding(
     tenant.transfer_instructions = (
         transfer_instructions.strip() if accepts_transfer else ""
     )
+    selected_provider_types = normalize_provider_types(provider_types)
+    tenant.provider_types = selected_provider_types
+    tenant.provider_type = ProviderType(selected_provider_types[0])
+    category_names = {
+        row.name
+        for row in await list_service_categories(session, selected_provider_types)
+    }
+    tenant.category_tags = [item for item in categories if item in category_names]
+    if has_capacity_provider_type(selected_provider_types):
+        tenant.min_guests = min_guests
+        tenant.max_guests = max_guests
+    else:
+        tenant.min_guests = 1
+        tenant.max_guests = 1000
+    if requires_recipes is None:
+        tenant.requires_recipes = has_catering(selected_provider_types)
+    else:
+        tenant.requires_recipes = (
+            requires_recipes if has_catering(selected_provider_types) else False
+        )
+    tenant.security_deposit_amount = security_deposit_amount
     tenant.onboarding_completed = True
     if not eligible:
         tenant.has_active_plan = False
@@ -242,6 +272,10 @@ async def update_business_profile(
     show_prices_public: bool,
     service_duration_minutes: int = 120,
     travel_buffer_minutes: int = 60,
+    provider_types: list[str] | None = None,
+    requires_recipes: bool = True,
+    security_deposit_amount: float = 0,
+    category_tags: list[str] | None = None,
 ) -> Tenant:
     """Update the operational profile without reopening the trial."""
     cleaned_address = address.strip()
@@ -278,8 +312,21 @@ async def update_business_profile(
     tenant.address = cleaned_address
     tenant.whatsapp_phone = whatsapp
     tenant.contact_phone = contact
-    tenant.min_guests = min_guests
-    tenant.max_guests = max_guests
+    selected_provider_types = normalize_provider_types(provider_types)
+    tenant.provider_types = selected_provider_types
+    tenant.provider_type = ProviderType(selected_provider_types[0])
+    if has_capacity_provider_type(selected_provider_types):
+        tenant.min_guests = min_guests
+        tenant.max_guests = max_guests
+    else:
+        tenant.min_guests = 1
+        tenant.max_guests = 1000
+    if category_tags is not None:
+        category_names = {
+            row.name
+            for row in await list_service_categories(session, selected_provider_types)
+        }
+        tenant.category_tags = [item for item in category_tags if item in category_names]
     tenant.accepts_cash = accepts_cash
     tenant.accepts_transfer = accepts_transfer
     tenant.transfer_instructions = (
@@ -288,6 +335,8 @@ async def update_business_profile(
     tenant.show_prices_public = show_prices_public
     tenant.service_duration_minutes = service_duration_minutes
     tenant.travel_buffer_minutes = travel_buffer_minutes
+    tenant.requires_recipes = requires_recipes and has_catering(selected_provider_types)
+    tenant.security_deposit_amount = Decimal(str(security_deposit_amount))
     session.add(tenant)
     await session.commit()
     await session.refresh(tenant)

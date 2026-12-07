@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.api.deps import OrionKey, SessionDep, require_orion_key
+from app.models.enums import ProviderType
 from app.schemas.concierge import (
     ConciergeAvailability,
     ConciergeCategory,
@@ -33,14 +34,18 @@ async def search_providers(
     session: SessionDep,
     _key: OrionKey,
     category_slug: str = Query(min_length=1),
-    guest_count: int = Query(ge=1),
+    guest_count: int | None = Query(default=None, ge=1),
     event_date: date = Query(),
+    provider_type: ProviderType | None = Query(default=None),
+    query_text: str = Query(default=""),
 ) -> list[ConciergeProvider]:
     return await concierge.search_providers(
         session,
         category_slug=category_slug,
         guest_count=guest_count,
         event_date=event_date,
+        provider_type=provider_type,
+        query_text=query_text,
     )
 
 

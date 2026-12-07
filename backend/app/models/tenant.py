@@ -2,14 +2,26 @@ import uuid
 from datetime import time
 from decimal import Decimal
 
-from sqlalchemy import Column, Float, Index, Integer, text
+from sqlalchemy import Boolean, Column, Float, Index, Integer, text
 from sqlmodel import Field, SQLModel
 
-from app.models.columns import fk, jsonb_column, money_column, text_column, uuid_pk
+from app.models.columns import (
+    enum_column,
+    fk,
+    jsonb_column,
+    money_column,
+    text_column,
+    uuid_pk,
+)
+from app.models.enums import ProviderType
 
 
 def _default_modules() -> list[str]:
     return ["catering_core", "concierge_bot", "pos_lite"]
+
+
+def _default_provider_types() -> list[str]:
+    return [ProviderType.CATERING.value]
 
 
 class Tenant(SQLModel, table=True):
@@ -75,6 +87,25 @@ class Tenant(SQLModel, table=True):
         default=60,
         sa_column=Column(Integer, nullable=False, server_default="60"),
     )
+    provider_type: ProviderType = Field(
+        default=ProviderType.CATERING,
+        sa_column=enum_column(
+            ProviderType,
+            "provider_type",
+            server_default=ProviderType.CATERING.value,
+        ),
+    )
+    provider_types: list[str] = Field(
+        default_factory=_default_provider_types,
+        sa_column=jsonb_column("'[\"catering\"]'::jsonb"),
+    )
+    requires_recipes: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
+    )
+    security_deposit_amount: Decimal = Field(
+        default=Decimal("0.00"),
+        sa_column=money_column(server_default="0"),
+    )
     service_duration_minutes: int = Field(
         default=120,
         sa_column=Column(Integer, nullable=False, server_default="120"),
@@ -122,4 +153,5 @@ class ServiceCategory(SQLModel, table=True):
     name: str = Field(max_length=80, unique=True)
     slug: str = Field(max_length=80, unique=True)
     icon: str = Field(default="", max_length=80)
+    provider_type: str | None = Field(default=None, index=True, max_length=80)
     is_active: bool = Field(default=True)

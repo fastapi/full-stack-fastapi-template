@@ -18,6 +18,7 @@ from app.models.enums import (
     PaymentMethod,
     PaymentStatus,
     PricingType,
+    ProviderType,
     QuoteStatus,
 )
 from app.models.equipment import EquipmentAsset, PackageEquipmentRule
@@ -70,6 +71,7 @@ __all__ = [
     "PaymentStatus",
     "PlatformAuditLog",
     "PricingType",
+    "ProviderType",
     "Quote",
     "QuoteStatus",
     "Recipe",

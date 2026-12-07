@@ -160,6 +160,9 @@ export function Select({
   hideLabel,
   selectedKeys,
   onChange,
+  onSelectionChange,
+  selectionMode,
+  getKeyLabel,
   children,
   className,
   ariaLabel,
@@ -168,6 +171,9 @@ export function Select({
   hideLabel?: boolean
   selectedKeys?: string[]
   onChange?: (event: { target: { value: string } }) => void
+  onSelectionChange?: (keys: string[]) => void
+  selectionMode?: "single" | "multiple"
+  getKeyLabel?: (key: string) => string
   children: ReactNode
   className?: string
   variant?: string
@@ -176,23 +182,66 @@ export function Select({
   "aria-label"?: string
   ariaLabel?: string
 }) {
+  const isMultiple = selectionMode === "multiple"
+  const labelNode =
+    !hideLabel && label ? <Label className="text-sm font-medium text-zinc-200">{label}</Label> : null
+  const trigger = (
+    <HeroSelect.Trigger>
+      {isMultiple && (selectedKeys?.length ?? 0) > 0 ? (
+        <div className="flex flex-wrap gap-1 py-1">
+          {(selectedKeys ?? []).map((key) => (
+            <span
+              key={key}
+              className="rounded-full border border-zinc-700 bg-background-tertiary px-2 py-0.5 text-xs text-zinc-200"
+            >
+              {getKeyLabel ? getKeyLabel(key) : key}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <HeroSelect.Value />
+      )}
+      <HeroSelect.Indicator />
+    </HeroSelect.Trigger>
+  )
+  const popover = (
+    <HeroSelect.Popover>
+      <ListBox>{children}</ListBox>
+    </HeroSelect.Popover>
+  )
+  if (isMultiple) {
+    return (
+      <HeroSelect
+        className={`w-full text-base ${className ?? ""}`}
+        variant="secondary"
+        selectionMode="multiple"
+        aria-label={ariaLabel || label || "Elegir"}
+        value={selectedKeys ?? []}
+        onChange={(keys) => {
+          const values = Array.isArray(keys) ? keys.map(String) : []
+          onSelectionChange?.(values)
+        }}
+        placeholder={hideLabel ? "Elegir" : label || "Elegir"}
+      >
+        {labelNode}
+        {trigger}
+        {popover}
+      </HeroSelect>
+    )
+  }
   return (
     <HeroSelect
       className={`w-full text-base ${className ?? ""}`}
       variant="secondary"
+      selectionMode="single"
       aria-label={ariaLabel || label || "Elegir"}
       selectedKey={selectedKeys?.[0] ?? null}
       onSelectionChange={(key) => onChange?.({ target: { value: String(key ?? "") } })}
       placeholder={hideLabel ? "Elegir" : label || "Elegir"}
     >
-      {!hideLabel && label ? <Label className="text-sm font-medium text-zinc-200">{label}</Label> : null}
-      <HeroSelect.Trigger>
-        <HeroSelect.Value />
-        <HeroSelect.Indicator />
-      </HeroSelect.Trigger>
-      <HeroSelect.Popover>
-        <ListBox>{children}</ListBox>
-      </HeroSelect.Popover>
+      {labelNode}
+      {trigger}
+      {popover}
     </HeroSelect>
   )
 }

@@ -60,10 +60,13 @@ class Quote(SQLModel, table=True):
     event_date: date = Field(sa_column=Column(Date, nullable=False))
     event_start: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
     end_time: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
+    setup_time: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
     slot_id: uuid.UUID = Field(sa_column=fk("service_schedule_slot.id"))
     venue_address: str = Field(max_length=500)
     guest_count: int = Field(sa_column=Column(Integer, nullable=False))
-    waiters_count: int = Field(sa_column=Column(Integer, nullable=False))
+    waiters_count: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
     selected_options_json: dict[str, Any] = Field(
         default_factory=dict,
         sa_column=jsonb_column("'{}'::jsonb"),
@@ -107,6 +110,7 @@ class Reservation(SQLModel, table=True):
     event_date: date = Field(sa_column=Column(Date, nullable=False, index=True))
     event_start: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
     end_time: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
+    setup_time: time | None = Field(default=None, sa_column=Column(Time, nullable=True))
     slot_id: uuid.UUID = Field(sa_column=fk("service_schedule_slot.id"))
     guest_count: int = Field(sa_column=Column(Integer, nullable=False))
     total_amount: Decimal = Field(sa_column=money_column())

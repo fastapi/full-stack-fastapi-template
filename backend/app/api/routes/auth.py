@@ -15,6 +15,7 @@ from app.core.nuna_auth import (
 )
 from app.core.security import encrypt_session
 from app.services.impersonation import impersonated_name
+from app.services.provider_types import normalize_provider_types
 
 router = APIRouter(tags=["auth"])
 
@@ -108,6 +109,14 @@ async def nuna_session(request: Request, session: SessionDep) -> JSONResponse:
             "public_base_url": settings.IBISTRO_PUBLIC_BASE_URL.rstrip("/"),
             "impersonating": impersonated_name(request),
             "onboarding_completed": tenant.onboarding_completed if tenant else False,
+            "provider_type": tenant.provider_type if tenant else "catering",
+            "provider_types": normalize_provider_types(tenant.provider_types)
+            if tenant
+            else ["catering"],
+            "requires_recipes": tenant.requires_recipes if tenant else True,
+            "security_deposit_amount": float(tenant.security_deposit_amount)
+            if tenant
+            else 0,
         }
     )
 

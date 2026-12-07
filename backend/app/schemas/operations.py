@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import OperationStatus, PaymentMethod, PaymentStatus
+from app.models.enums import OperationStatus, PaymentMethod, PaymentStatus, ProviderType
 from app.schemas.catalog import QuoteExtraIn
 from app.schemas.quotes import NotificationRead, QuoteChoice, QuoteExtraPick
 
@@ -237,3 +237,41 @@ class ProviderReports(BaseModel):
     cash: list[CashLine]
     pending: list[PendingBalance]
     generated_on: date
+
+
+class BusinessProfile(BaseModel):
+    business_name: str
+    rfc: str
+    slug: str
+    logo_url: str | None
+    address: str
+    whatsapp_phone: str
+    contact_phone: str
+    min_guests: int
+    max_guests: int
+    accepts_cash: bool
+    accepts_transfer: bool
+    transfer_instructions: str
+    show_prices_public: bool
+    service_duration_minutes: int
+    travel_buffer_minutes: int
+    provider_type: ProviderType
+    requires_recipes: bool
+    security_deposit_amount: Decimal
+
+
+class BusinessProfileUpdate(BaseModel):
+    address: str
+    whatsapp_phone: str
+    contact_phone: str
+    min_guests: int = Field(ge=1)
+    max_guests: int = Field(ge=1)
+    accepts_cash: bool
+    accepts_transfer: bool
+    transfer_instructions: str = ""
+    show_prices_public: bool = True
+    service_duration_minutes: int = Field(default=120, ge=30, le=720)
+    travel_buffer_minutes: int = Field(default=60, ge=0, le=360)
+    provider_type: ProviderType = ProviderType.CATERING
+    requires_recipes: bool = True
+    security_deposit_amount: Decimal = Decimal("0.00")

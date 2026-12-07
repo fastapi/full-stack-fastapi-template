@@ -104,6 +104,7 @@ class PackageIn(BaseModel):
     description: str = ""
     photo_url: str | None = None
     gallery_images: list[str] = Field(default_factory=list)
+    pricing_type: PricingType = PricingType.PER_GUEST
     base_price_per_guest: Decimal
     min_guests: int = Field(ge=1)
     is_active: bool = True
@@ -115,6 +116,7 @@ class PackageUpdate(BaseModel):
     description: str | None = None
     photo_url: str | None = None
     gallery_images: list[str] | None = None
+    pricing_type: PricingType | None = None
     base_price_per_guest: Decimal | None = None
     min_guests: int | None = Field(default=None, ge=1)
     is_active: bool | None = None
@@ -128,6 +130,7 @@ class PackageRead(BaseModel):
     description: str
     photo_url: str | None
     gallery_images: list[str] = Field(default_factory=list)
+    pricing_type: PricingType
     base_price_per_guest: Decimal
     min_guests: int
     is_active: bool
@@ -176,6 +179,7 @@ class QuoteExtraIn(BaseModel):
 
 class QuoteIn(BaseModel):
     guest_count: int = Field(ge=1)
+    package_quantity: float = Field(default=1, gt=0)
     selected_options: dict[UUID, list[UUID]] = {}
     extras: list[QuoteExtraIn] = []
 
