@@ -39,7 +39,8 @@ $env:BASE_URL = "http://localhost:8000/api/v1"
 $env:QA_MAIL = "qa@example.com"
 $env:QA_PASSWORD = "LocalTestOnly123"
 
-.\.venv\Scripts\python.exe -m pytest qa -v
+python -m pytest qa -v --ignore=qa/tests/ui
+python -m pytest qa/tests/ui -v
 ```
 
 **Linux or macOS (Bash/Zsh)**
@@ -52,7 +53,8 @@ export BASE_URL="http://localhost:8000/api/v1"
 export QA_MAIL="qa@example.com"
 export QA_PASSWORD="LocalTestOnly123"
 
-.venv/bin/python -m pytest qa -v
+python -m pytest qa -v --ignore=qa/tests/ui
+python -m pytest qa/tests/ui -v
 ```
 
 The pytest configuration in `qa/pytest.ini` enables live HTTP logs. No IDE-specific setup is required.
