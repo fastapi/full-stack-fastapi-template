@@ -12,7 +12,7 @@ load_dotenv()
 
 def test_created_item_can_be_read(authenticated_user, items_client):
     
-    run_id, headers = authenticated_user
+    run_id, headers, _, _, _ = authenticated_user
     base_url = os.environ['BASE_URL']
     
     item_data = {
