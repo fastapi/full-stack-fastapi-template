@@ -18,6 +18,7 @@ def authenticated_user():
     run_id = uuid4().hex[:8]
     email = f"{run_id}-{os.environ['QA_MAIL']}"
     password = os.environ["QA_PASSWORD"]
+    name = uuid4().hex[:8]
     
     logger.info(f"Registered user: {email}")
     auth_response = requests.post(
@@ -25,7 +26,7 @@ def authenticated_user():
         json={
             "email": str(email),
             "password": str(password),
-            "full_name": "QA"
+            "full_name": str(name),
         },
         timeout=5
     )
@@ -46,7 +47,7 @@ def authenticated_user():
     headers = {"Authorization": f"Bearer {token}"}
     
     try:
-        yield run_id, headers
+        yield run_id, headers, email, password, name
     finally:
         logger.info(f"Delete user: {email}")
         response = requests.delete(
@@ -60,7 +61,7 @@ def authenticated_user():
 
 @pytest.fixture
 def items_client(authenticated_user):
-    run_id, headers = authenticated_user
+    run_id, headers, _, _, _ = authenticated_user
     client = ItemsClient(os.environ['BASE_URL'], headers)
     return client
     
