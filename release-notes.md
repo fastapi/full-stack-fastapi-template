@@ -22,6 +22,12 @@
 
 ### Internal
 
+* 🔧 Publish coverage reports with Artifact Viewer. PR [#2545](https://github.com/fastapi/full-stack-fastapi-template/pull/2545) by [@tiangolo](https://github.com/tiangolo).
+* ⬆️ Bump Python dependencies. PR [#2544](https://github.com/fastapi/full-stack-fastapi-template/pull/2544) by [@YuriiMotov](https://github.com/YuriiMotov).
+* ⬆ Bump the npm-packages group across 1 directory with 19 updates. PR [#2541](https://github.com/fastapi/full-stack-fastapi-template/pull/2541) by [@dependabot[bot]](https://github.com/apps/dependabot).
+* ⬆ Bump the github-actions group with 3 updates. PR [#2536](https://github.com/fastapi/full-stack-fastapi-template/pull/2536) by [@dependabot[bot]](https://github.com/apps/dependabot).
+* ⬆ Bump pre-commit hooks. PR [#2540](https://github.com/fastapi/full-stack-fastapi-template/pull/2540) by [@pr-submit[bot]](https://github.com/apps/pr-submit).
+* 🔒️ Generate GH actions workflow lockfile and bump Zizmor. PR [#2530](https://github.com/fastapi/full-stack-fastapi-template/pull/2530) by [@YuriiMotov](https://github.com/YuriiMotov).
 * ⬆ Bump dnspython from 2.9.0 to 2.9.2. PR [#2529](https://github.com/fastapi/full-stack-fastapi-template/pull/2529) by [@dependabot[bot]](https://github.com/apps/dependabot).
 * ⬆ Bump the npm-packages group across 1 directory with 30 updates. PR [#2525](https://github.com/fastapi/full-stack-fastapi-template/pull/2525) by [@dependabot[bot]](https://github.com/apps/dependabot).
 * ⬆ Bump playwright from v1.63.0-noble to v1.64.1-noble in /frontend in the docker group across 1 directory. PR [#2521](https://github.com/fastapi/full-stack-fastapi-template/pull/2521) by [@dependabot[bot]](https://github.com/apps/dependabot).

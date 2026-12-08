@@ -13,18 +13,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      COMPOSE_FILE: compose.yml:compose.override.yml:compose.ci.yml
+      PUBLISH_COVERAGE: >-
+        ${{ github.event.repository.visibility == 'public' &&
+        (github.repository == 'fastapi/full-stack-fastapi-template' || vars.ARTIFACT_VIEWER_ENABLED == 'true') }}
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version-file: .python-version
       - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        uses: astral-sh/setup-uv@v10.4.0
         with:
           version: "latest-known"
       - run: docker compose down -v --remove-orphans
@@ -36,12 +38,32 @@ jobs:
         run: uv run bash scripts/tests-start.sh "Coverage for ${{ github.sha }}"
         working-directory: backend
       - run: docker compose down -v --remove-orphans
-      - name: Store coverage files
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Generate coverage summary
+        working-directory: backend
+        run: |
+          total=$(uv run coverage report --format=total --precision=2 --fail-under=0)
+          printf '{"coverage": %s}\n' "$total" > summary.json
+      - name: Store coverage HTML
+        id: coverage-html
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: coverage-html
+          name: ${{ env.PUBLISH_COVERAGE == 'true' && 'coverage-html' || 'backend-coverage-html' }}
           path: backend/htmlcov
-          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+      - name: Store coverage summary
+        if: env.PUBLISH_COVERAGE == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-summary
+          path: backend/summary.json
+          if-no-files-found: error
+          overwrite: true
+      - name: Link to the coverage report
+        if: env.PUBLISH_COVERAGE == 'true'
+        env:
+          ARTIFACT_ID: ${{ steps.coverage-html.outputs.artifact-id }}
+        run: echo "[Coverage report](https://artifact-viewer.fastapicloud.dev/artifacts/$GITHUB_REPOSITORY/$ARTIFACT_ID/)" >> "$GITHUB_STEP_SUMMARY"
       - name: Coverage report
         run: uv run coverage report --fail-under=90
         working-directory: backend
