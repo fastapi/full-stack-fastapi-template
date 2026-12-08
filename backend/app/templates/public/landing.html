@@ -39,6 +39,223 @@
       },
     }
   }
+  function restaurantCart(config) {
+    return {
+      slug: config.slug,
+      showPrices: config.showPrices,
+      acceptsCash: config.acceptsCash,
+      acceptsTransfer: config.acceptsTransfer,
+      transferInstructions: config.transferInstructions || "",
+      categories: [],
+      zones: [],
+      loading: true,
+      error: "",
+      search: "",
+      activeCategory: "",
+      cart: [],
+      modalItem: null,
+      modalQty: 1,
+      modalNotes: "",
+      modalSelections: {},
+      fulfillment: "pickup",
+      deliveryZoneId: "",
+      deliveryAddress: "",
+      deliveryReferences: "",
+      customerName: "",
+      customerPhone: "",
+      paymentMethod: config.acceptsCash ? "CASH" : "TRANSFER",
+      customerNotes: "",
+      submitting: false,
+      checkoutOpen: false,
+      async init() {
+        try {
+          const response = await fetch("/api/v1/public/" + this.slug + "/menu")
+          if (!response.ok) throw new Error("No se pudo cargar el menú")
+          const data = await response.json()
+          this.categories = data.categories || []
+          this.zones = data.delivery_zones || []
+          this.activeCategory = this.categories[0] ? this.categories[0].id : ""
+          if (data.accepts_cash === false) this.acceptsCash = false
+          if (data.accepts_transfer === false) this.acceptsTransfer = false
+          if (data.transfer_instructions) this.transferInstructions = data.transfer_instructions
+          if (!this.acceptsCash && this.acceptsTransfer) this.paymentMethod = "TRANSFER"
+        } catch (err) {
+          this.error = err.message || "No se pudo cargar el menú"
+        } finally {
+          this.loading = false
+        }
+      },
+      filteredItems(category) {
+        const needle = this.search.trim().toLowerCase()
+        const items = category.items || []
+        if (!needle) return items
+        return items.filter((item) => {
+          return (item.name || "").toLowerCase().includes(needle)
+            || (item.description || "").toLowerCase().includes(needle)
+        })
+      },
+      openItem(item) {
+        this.modalItem = item
+        this.modalQty = 1
+        this.modalNotes = ""
+        this.modalSelections = {}
+        ;(item.variant_groups || []).forEach((group) => {
+          this.modalSelections[group.id] = []
+        })
+      },
+      toggleOption(group, optionId) {
+        const current = this.modalSelections[group.id] || []
+        if (group.max_selections <= 1) {
+          this.modalSelections[group.id] = [optionId]
+          return
+        }
+        if (current.includes(optionId)) {
+          this.modalSelections[group.id] = current.filter((id) => id !== optionId)
+          return
+        }
+        if (current.length >= group.max_selections) return
+        this.modalSelections[group.id] = [...current, optionId]
+      },
+      optionSelected(groupId, optionId) {
+        return (this.modalSelections[groupId] || []).includes(optionId)
+      },
+      modalUnitPrice() {
+        if (!this.modalItem) return 0
+        let total = Number(this.modalItem.base_price || 0)
+        ;(this.modalItem.variant_groups || []).forEach((group) => {
+          const selected = this.modalSelections[group.id] || []
+          ;(group.options || []).forEach((option) => {
+            if (selected.includes(option.id)) total += Number(option.price_delta || 0)
+          })
+        })
+        return total
+      },
+      modalReady() {
+        if (!this.modalItem) return false
+        return (this.modalItem.variant_groups || []).every((group) => {
+          const count = (this.modalSelections[group.id] || []).length
+          return count >= group.min_selections && count <= group.max_selections
+        })
+      },
+      addModalToCart() {
+        if (!this.modalReady()) return
+        const variants = []
+        ;(this.modalItem.variant_groups || []).forEach((group) => {
+          const selected = this.modalSelections[group.id] || []
+          selected.forEach((optionId) => {
+            const option = (group.options || []).find((row) => row.id === optionId)
+            if (!option) return
+            variants.push({
+              group_id: group.id,
+              group_name: group.name,
+              option_id: option.id,
+              option_name: option.name,
+              price_delta: Number(option.price_delta || 0),
+            })
+          })
+        })
+        this.cart.push({
+          menu_item_id: this.modalItem.id,
+          name: this.modalItem.name,
+          quantity: this.modalQty,
+          notes: this.modalNotes,
+          unit_price: this.modalUnitPrice(),
+          variants,
+        })
+        this.modalItem = null
+      },
+      addSimple(item) {
+        if ((item.variant_groups || []).length) {
+          this.openItem(item)
+          return
+        }
+        this.cart.push({
+          menu_item_id: item.id,
+          name: item.name,
+          quantity: 1,
+          notes: "",
+          unit_price: Number(item.base_price || 0),
+          variants: [],
+        })
+      },
+      removeCart(index) {
+        this.cart.splice(index, 1)
+      },
+      cartCount() {
+        return this.cart.reduce((sum, row) => sum + Number(row.quantity || 0), 0)
+      },
+      cartSubtotal() {
+        return this.cart.reduce((sum, row) => sum + Number(row.unit_price || 0) * Number(row.quantity || 0), 0)
+      },
+      deliveryFee() {
+        if (this.fulfillment !== "delivery") return 0
+        const zone = this.zones.find((row) => row.id === this.deliveryZoneId)
+        return zone ? Number(zone.freight_cost || 0) : 0
+      },
+      cartTotal() {
+        return this.cartSubtotal() + this.deliveryFee()
+      },
+      money(value) {
+        return Number(value || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" })
+      },
+      async submitOrder() {
+        this.error = ""
+        if (!this.cart.length) {
+          this.error = "Agrega al menos un platillo"
+          return
+        }
+        if (!this.customerName.trim() || !this.customerPhone.trim()) {
+          this.error = "Indica tu nombre y WhatsApp"
+          return
+        }
+        if (this.fulfillment === "delivery" && (!this.deliveryZoneId || !this.deliveryAddress.trim())) {
+          this.error = "Completa la zona y dirección de entrega"
+          return
+        }
+        this.submitting = true
+        try {
+          const payload = {
+            customer_name: this.customerName.trim(),
+            customer_phone: this.customerPhone.trim(),
+            fulfillment_type: this.fulfillment,
+            delivery_zone_id: this.fulfillment === "delivery" ? this.deliveryZoneId : null,
+            delivery_address: this.fulfillment === "delivery" ? this.deliveryAddress.trim() : "",
+            delivery_references: this.fulfillment === "delivery" ? this.deliveryReferences.trim() : "",
+            payment_method: this.paymentMethod,
+            customer_notes: this.customerNotes.trim() || null,
+            items: this.cart.map((row) => ({
+              menu_item_id: row.menu_item_id,
+              quantity: row.quantity,
+              notes: row.notes || "",
+              groups: Object.values(
+                (row.variants || []).reduce((acc, variant) => {
+                  if (!acc[variant.group_id]) {
+                    acc[variant.group_id] = { group_id: variant.group_id, option_ids: [] }
+                  }
+                  acc[variant.group_id].option_ids.push(variant.option_id)
+                  return acc
+                }, {})
+              ),
+            })),
+          }
+          const response = await fetch("/api/v1/public/" + this.slug + "/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+          const body = await response.json().catch(() => ({}))
+          if (!response.ok) {
+            throw new Error(typeof body.detail === "string" ? body.detail : "No se pudo enviar el pedido")
+          }
+          window.location.href = body.tracking_url || ("/c/" + this.slug + "/order/" + body.public_token)
+        } catch (err) {
+          this.error = err.message || "No se pudo enviar el pedido"
+        } finally {
+          this.submitting = false
+        }
+      },
+    }
+  }
   function quoteWizard(config) {
     return {
       step: 1,
@@ -188,7 +405,12 @@
     }
   }
 </script>
-<article class="space-y-8" x-data="quoteWizard({ slug: '{{ page.slug }}', availability: '/c/{{ page.slug }}/availability', duration: {{ page.service_duration_minutes }}, minGuests: {{ page.min_guests }}, maxGuests: {{ page.max_guests }}, showPrices: {{ 'true' if page.show_prices else 'false' }} })" x-cloak>
+{% set default_mode = 'menu' if page.has_restaurant and not page.packages else 'event' %}
+<article
+  class="space-y-8"
+  x-data="{ mode: '{{ default_mode if page.has_restaurant else 'event' }}', hasRestaurant: {{ 'true' if page.has_restaurant else 'false' }}, hasEvent: {{ 'true' if page.packages else 'false' }} }"
+  x-cloak
+>
   <header class="card flex flex-col items-center rounded-2xl border border-zinc-800/80 p-8 text-center">
     {% if page.logo_url %}
     <div class="mb-4 h-24 w-24 overflow-hidden rounded-2xl border border-zinc-800/80 bg-black/40 shadow-md sm:h-28 sm:w-28">
@@ -238,11 +460,187 @@
   </section>
   {% endif %}
 
+  {% if page.has_restaurant and page.packages %}
+  <div class="sticky top-3 z-20 flex gap-2 rounded-full border border-zinc-800 bg-zinc-950/90 p-1 backdrop-blur">
+    <button type="button" class="flex-1 rounded-full px-4 py-2 text-sm font-semibold" :class="mode === 'menu' ? 'bg-[#FACC15] text-[#060604]' : 'text-zinc-300'" @click="mode = 'menu'">Pedir del Menú</button>
+    <button type="button" class="flex-1 rounded-full px-4 py-2 text-sm font-semibold" :class="mode === 'event' ? 'bg-[#FACC15] text-[#060604]' : 'text-zinc-300'" @click="mode = 'event'">Cotizar Evento</button>
+  </div>
+  {% endif %}
+
   {% if not page.available %}
   <p class="card rounded-2xl border border-zinc-800 p-5" role="alert">Proveedor no disponible temporalmente</p>
-  {% elif not page.packages %}
-  <p class="text-base text-zinc-400">Este proveedor aún no publica paquetes.</p>
-  {% else %}
+  {% endif %}
+
+  {% if page.available and page.has_restaurant %}
+  <section class="space-y-6" x-show="mode === 'menu'" x-data='restaurantCart({ slug: {{ page.slug | tojson }}, showPrices: {{ "true" if page.show_prices else "false" }}, acceptsCash: {{ "true" if page.accepts_cash else "false" }}, acceptsTransfer: {{ "true" if page.accepts_transfer else "false" }}, transferInstructions: {{ page.transfer_instructions | tojson }} })'>
+    <div class="card space-y-4 rounded-2xl border border-zinc-800/80 p-6">
+      <div>
+        <h2 class="text-xl font-semibold text-white">Ordena directo de nuestro menú</h2>
+        <p class="mt-1 text-sm text-zinc-400">Elige platillos, personaliza y envía tu pedido.</p>
+      </div>
+      <input type="search" x-model="search" placeholder="Buscar platillo…" class="w-full">
+      <template x-if="loading"><p class="text-sm text-zinc-400">Cargando carta…</p></template>
+      <template x-if="error"><p class="text-sm text-[#D7376E]" x-text="error"></p></template>
+      <div class="sticky top-16 z-10 -mx-2 flex gap-2 overflow-x-auto bg-zinc-950/80 px-2 py-2 backdrop-blur" x-show="!loading">
+        <template x-for="category in categories" :key="category.id">
+          <button type="button" class="shrink-0 rounded-full border px-3 py-1.5 text-sm" :class="activeCategory === category.id ? 'border-[#FACC15] bg-[#FACC15] text-[#060604] font-semibold' : 'border-zinc-700 text-zinc-300'" @click="activeCategory = category.id" x-text="category.name"></button>
+        </template>
+      </div>
+      <template x-for="category in categories" :key="'block-' + category.id">
+        <div x-show="!activeCategory || activeCategory === category.id" class="space-y-3">
+          <h3 class="text-lg font-semibold text-white" x-text="category.name"></h3>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <template x-for="item in filteredItems(category)" :key="item.id">
+              <article class="rounded-2xl border border-zinc-800 p-4">
+                <template x-if="item.photo_url">
+                  <img :src="item.photo_url" :alt="item.name" class="mb-3 h-36 w-full rounded-xl object-cover">
+                </template>
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-base font-semibold text-white" x-text="item.name"></p>
+                    <p class="mt-1 text-sm text-zinc-400" x-text="item.description"></p>
+                    <p class="mt-2 text-sm font-semibold text-[#FACC15]" x-show="showPrices" x-text="money(item.base_price)"></p>
+                  </div>
+                  <button type="button" class="primary shrink-0 rounded-full px-3 py-2 text-sm" @click="addSimple(item)">+ Agregar</button>
+                </div>
+              </article>
+            </template>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="fixed inset-x-0 bottom-4 z-30 mx-auto w-[min(36rem,calc(100%-2rem))]" x-show="cartCount() > 0 && !checkoutOpen && !modalItem">
+      <button type="button" class="primary flex w-full items-center justify-between rounded-2xl px-5 py-4 shadow-lg" @click="checkoutOpen = true">
+        <span x-text="cartCount() + ' platillos'"></span>
+        <span x-text="'Ver carrito · ' + money(cartTotal())"></span>
+      </button>
+    </div>
+
+    <div class="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-4 sm:items-center" x-show="modalItem" x-cloak @keydown.escape.window="modalItem = null">
+      <div class="card max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 p-6" @click.outside="modalItem = null">
+        <template x-if="modalItem">
+          <div class="space-y-4">
+            <h3 class="text-xl font-semibold text-white" x-text="modalItem.name"></h3>
+            <template x-for="group in modalItem.variant_groups" :key="group.id">
+              <div class="space-y-2">
+                <p class="text-sm font-medium text-zinc-200">
+                  <span x-text="group.name"></span>
+                  <span class="text-zinc-500" x-text="group.min_selections > 0 ? ' (obligatorio)' : ' (opcional)'"></span>
+                </p>
+                <template x-for="option in group.options" :key="option.id">
+                  <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-zinc-800 px-3 py-2">
+                    <span class="flex items-center gap-2 text-sm text-zinc-200">
+                      <input type="checkbox" class="h-4 w-4" :checked="optionSelected(group.id, option.id)" @change="toggleOption(group, option.id)">
+                      <span x-text="option.name"></span>
+                    </span>
+                    <span class="text-sm text-zinc-400" x-show="Number(option.price_delta) > 0" x-text="'+' + money(option.price_delta)"></span>
+                  </label>
+                </template>
+              </div>
+            </template>
+            <label class="block text-sm text-zinc-300">Notas
+              <textarea class="mt-1" rows="2" x-model="modalNotes" placeholder="Sin cebolla, poco picante…"></textarea>
+            </label>
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <button type="button" class="rounded-full border border-zinc-700 px-3 py-1" @click="modalQty = Math.max(1, modalQty - 1)">−</button>
+                <span class="tabular-nums" x-text="modalQty"></span>
+                <button type="button" class="rounded-full border border-zinc-700 px-3 py-1" @click="modalQty = Math.min(99, modalQty + 1)">+</button>
+              </div>
+              <button type="button" class="primary rounded-full px-4 py-2 text-sm" :disabled="!modalReady()" @click="addModalToCart()" x-text="'Agregar · ' + money(modalUnitPrice() * modalQty)"></button>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <div class="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-4 sm:items-center" x-show="checkoutOpen" x-cloak>
+      <div class="card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 p-6" @click.outside="checkoutOpen = false">
+        <div class="mb-4 flex items-center justify-between">
+          <h3 class="text-xl font-semibold text-white">Tu pedido</h3>
+          <button type="button" class="text-sm text-zinc-400" @click="checkoutOpen = false">Cerrar</button>
+        </div>
+        <div class="space-y-3">
+          <template x-for="(row, index) in cart" :key="index">
+            <div class="rounded-xl border border-zinc-800 p-3">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <p class="font-semibold text-white" x-text="row.quantity + '× ' + row.name"></p>
+                  <template x-for="variant in row.variants" :key="variant.option_id">
+                    <p class="text-xs text-zinc-400" x-text="variant.group_name + ': ' + variant.option_name"></p>
+                  </template>
+                </div>
+                <div class="text-right">
+                  <p class="text-sm text-[#FACC15]" x-text="money(row.unit_price * row.quantity)"></p>
+                  <button type="button" class="text-xs text-zinc-500" @click="removeCart(index)">Quitar</button>
+                </div>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div class="mt-4 space-y-3 border-t border-zinc-800 pt-4">
+          <div class="flex gap-2">
+            <button type="button" class="flex-1 rounded-full px-3 py-2 text-sm font-semibold" :class="fulfillment === 'pickup' ? 'bg-[#FACC15] text-[#060604]' : 'border border-zinc-700'" @click="fulfillment = 'pickup'">Recoger en sucursal</button>
+            <button type="button" class="flex-1 rounded-full px-3 py-2 text-sm font-semibold" :class="fulfillment === 'delivery' ? 'bg-[#FACC15] text-[#060604]' : 'border border-zinc-700'" @click="fulfillment = 'delivery'">A domicilio</button>
+          </div>
+          <template x-if="fulfillment === 'delivery'">
+            <div class="space-y-3">
+              <label class="block text-sm">Zona
+                <select class="mt-1" x-model="deliveryZoneId">
+                  <option value="">Selecciona zona</option>
+                  <template x-for="zone in zones" :key="zone.id">
+                    <option :value="zone.id" x-text="zone.zone_name + ' · ' + money(zone.freight_cost)"></option>
+                  </template>
+                </select>
+              </label>
+              <label class="block text-sm">Dirección
+                <input class="mt-1" x-model="deliveryAddress" placeholder="Calle, número, colonia">
+              </label>
+              <label class="block text-sm">Referencias
+                <input class="mt-1" x-model="deliveryReferences" placeholder="Entre calles, color de fachada…">
+              </label>
+            </div>
+          </template>
+          <label class="block text-sm">Nombre
+            <input class="mt-1" x-model="customerName" placeholder="Tu nombre">
+          </label>
+          <label class="block text-sm">WhatsApp
+            <input class="mt-1" x-model="customerPhone" placeholder="+523312345678">
+          </label>
+          <label class="block text-sm">Método de pago
+            <select class="mt-1" x-model="paymentMethod">
+              <option value="CASH" x-show="acceptsCash">Efectivo</option>
+              <option value="CARD">Terminal física</option>
+              <option value="TRANSFER" x-show="acceptsTransfer">Transferencia SPEI</option>
+            </select>
+          </label>
+          <p class="text-xs text-zinc-400" x-show="paymentMethod === 'TRANSFER' && transferInstructions" x-text="transferInstructions"></p>
+          <label class="block text-sm">Notas del pedido
+            <textarea class="mt-1" rows="2" x-model="customerNotes"></textarea>
+          </label>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-zinc-400">Subtotal</span>
+            <span class="tabular-nums" x-text="money(cartSubtotal())"></span>
+          </div>
+          <div class="flex items-center justify-between text-sm" x-show="fulfillment === 'delivery'">
+            <span class="text-zinc-400">Envío</span>
+            <span class="tabular-nums" x-text="money(deliveryFee())"></span>
+          </div>
+          <div class="flex items-center justify-between font-semibold">
+            <span>Total</span>
+            <span class="tabular-nums text-[#FACC15]" x-text="money(cartTotal())"></span>
+          </div>
+          <p class="text-sm text-[#D7376E]" x-show="error" x-text="error"></p>
+          <button type="button" class="primary w-full rounded-full py-3" :disabled="submitting" @click="submitOrder()" x-text="submitting ? 'Enviando…' : 'Confirmar pedido'"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if page.available and page.packages %}
+  <div x-show="!hasRestaurant || mode === 'event'" x-data="quoteWizard({ slug: '{{ page.slug }}', availability: '/c/{{ page.slug }}/availability', duration: {{ page.service_duration_minutes }}, minGuests: {{ page.min_guests }}, maxGuests: {{ page.max_guests }}, showPrices: {{ 'true' if page.show_prices else 'false' }} })">
   <form id="quote-form" class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" method="post" action="/c/{{ page.slug }}/quotes" @submit="guard">
     <div class="card space-y-6 rounded-2xl border border-zinc-800/80 p-6">
       <div>
@@ -486,6 +884,9 @@
       {% if page.show_prices %}<p class="text-lg font-semibold text-[#FACC15]" x-text="money(estimate())"></p>{% endif %}
     </aside>
   </form>
+  </div>
+  {% elif page.available and not page.has_restaurant %}
+  <p class="text-base text-zinc-400">Este proveedor aún no publica paquetes.</p>
   {% endif %}
 </article>
 {% endblock %}

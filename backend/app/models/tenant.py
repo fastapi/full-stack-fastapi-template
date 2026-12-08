@@ -146,6 +146,10 @@ class ServiceScheduleSlot(SQLModel, table=True):
     is_active: bool = Field(default=True)
 
 
+def _default_category_provider_types() -> list[str]:
+    return [ProviderType.CATERING.value]
+
+
 class ServiceCategory(SQLModel, table=True):
     __tablename__ = "service_category"
 
@@ -154,4 +158,8 @@ class ServiceCategory(SQLModel, table=True):
     slug: str = Field(max_length=80, unique=True)
     icon: str = Field(default="", max_length=80)
     provider_type: str | None = Field(default=None, index=True, max_length=80)
+    provider_types: list[str] = Field(
+        default_factory=_default_category_provider_types,
+        sa_column=jsonb_column("'[\"catering\"]'::jsonb"),
+    )
     is_active: bool = Field(default=True)

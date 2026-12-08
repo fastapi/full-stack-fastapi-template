@@ -63,6 +63,7 @@ const STEPS = [
 const field = { variant: "secondary" as const, fullWidth: true }
 const PROVIDER_TYPES: ProviderType[] = [
   "catering",
+  "restaurant",
   "event_venue",
   "decoration",
   "furniture_rental",
@@ -77,8 +78,10 @@ const CAPACITY_PROVIDER_TYPES = new Set<ProviderType>([
   "furniture_rental",
   "bar_mixology",
 ])
+const RECIPE_PROVIDER_TYPES = new Set<ProviderType>(["catering", "restaurant"])
 const CATEGORY_BY_PROVIDER: Record<ProviderType, string[]> = {
   catering: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
+  restaurant: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
   event_venue: ["Terraza al aire libre", "Salón cerrado", "Jardín de eventos", "Hacienda / Quinta", "Rooftop"],
   decoration: ["Decoración temática", "Ambientación de bodas", "Backdrops y arcos", "Mesa de dulces / postres", "Globoflexia"],
   furniture_rental: ["Sillas y mesas", "Salas lounge", "Periqueras", "Carpas y toldos", "Mantelería y loza"],
@@ -89,6 +92,7 @@ const CATEGORY_BY_PROVIDER: Record<ProviderType, string[]> = {
 }
 const PROVIDER_LABEL: Record<ProviderType, string> = {
   catering: "Catering y Banquetes",
+  restaurant: "Restaurantes y Dark Kitchens",
   event_venue: "Terrazas y Salones de Eventos",
   decoration: "Decoración y Ambientación",
   furniture_rental: "Mobiliario y Carpas",
@@ -134,7 +138,7 @@ export function OnboardingWizard() {
   const [providerTypes, setProviderTypes] = useState<ProviderType[]>(["catering"])
   const [requiresRecipes, setRequiresRecipes] = useState(true)
   const [depositAmount, setDepositAmount] = useState(0)
-  const hasCatering = providerTypes.includes("catering")
+  const hasRecipes = providerTypes.some((value) => RECIPE_PROVIDER_TYPES.has(value))
   const hasCapacity = providerTypes.some((value) => CAPACITY_PROVIDER_TYPES.has(value))
   const availableCategories = useMemo(() => {
     const names = new Set<string>()
@@ -197,12 +201,12 @@ export function OnboardingWizard() {
   }, [availableCategories])
 
   useEffect(() => {
-    if (!hasCatering) {
+    if (!hasRecipes) {
       setRequiresRecipes(false)
       return
     }
     if (!requiresRecipes) setRequiresRecipes(true)
-  }, [hasCatering])
+  }, [hasRecipes])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -251,7 +255,7 @@ export function OnboardingWizard() {
     body.set("max_concurrent_events_per_slot", String(concurrent))
     body.set("transfer_instructions", instructions)
     for (const providerType of providerTypes) body.append("provider_type", providerType)
-    if (hasCatering && requiresRecipes) body.set("requires_recipes", "on")
+    if (hasRecipes && requiresRecipes) body.set("requires_recipes", "on")
     body.set("security_deposit_amount", String(depositAmount || 0))
     if (prices) body.set("show_prices_public", "on")
     if (payments.includes("cash")) body.set("accepts_cash", "on")
@@ -392,7 +396,7 @@ export function OnboardingWizard() {
                   </Checkbox>
                 ))}
               </CheckboxGroup>
-              {hasCatering ? (
+              {hasRecipes ? (
               <Switch isSelected={requiresRecipes} onChange={setRequiresRecipes}>
                 <Switch.Content>
                   <Switch.Control>

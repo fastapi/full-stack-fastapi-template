@@ -10,6 +10,8 @@ from app.api.routes import (
     quotes,
     reports,
     reservations,
+    restaurant_menu,
+    restaurant_orders,
     schedule,
     subscription,
     utils,
@@ -21,6 +23,8 @@ api_router.include_router(utils.router)
 api_router.include_router(subscription.router)
 api_router.include_router(operations.router)
 api_router.include_router(menu.router)
+api_router.include_router(restaurant_menu.router)
+api_router.include_router(restaurant_orders.router)
 api_router.include_router(warehouses.router)
 api_router.include_router(equipment.router)
 api_router.include_router(public_api.router)

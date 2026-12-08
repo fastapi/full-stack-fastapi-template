@@ -1100,13 +1100,17 @@ async def _require_category(session: AsyncSession, category_id: UUID) -> None:
 async def list_service_categories(
     session: AsyncSession, provider_types: list[str] | None = None
 ) -> list[CategoryRead]:
+    from app.services.provider_types import category_matches_providers
+
     rows = [row for row in await _category_rows(session) if row.is_active]
     allowed = set(provider_types or [])
     if allowed:
         rows = [
             row
             for row in rows
-            if row.provider_type is None or row.provider_type in allowed
+            if category_matches_providers(
+                row.provider_type, row.provider_types, allowed
+            )
         ]
     rows.sort(key=lambda row: row.name.lower())
     return [CategoryRead(id=row.id, name=row.name, slug=row.slug) for row in rows]

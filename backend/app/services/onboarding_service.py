@@ -24,6 +24,7 @@ from app.services.provider_types import (
     has_capacity_provider_type,
     has_catering,
     normalize_provider_types,
+    supports_recipes,
 )
 from app.services.slug import RESERVED_SLUGS, next_available_slug, slugify
 
@@ -210,10 +211,10 @@ async def complete_onboarding(
         tenant.min_guests = 1
         tenant.max_guests = 1000
     if requires_recipes is None:
-        tenant.requires_recipes = has_catering(selected_provider_types)
+        tenant.requires_recipes = supports_recipes(selected_provider_types)
     else:
         tenant.requires_recipes = (
-            requires_recipes if has_catering(selected_provider_types) else False
+            requires_recipes if supports_recipes(selected_provider_types) else False
         )
     tenant.security_deposit_amount = security_deposit_amount
     tenant.onboarding_completed = True
@@ -335,7 +336,9 @@ async def update_business_profile(
     tenant.show_prices_public = show_prices_public
     tenant.service_duration_minutes = service_duration_minutes
     tenant.travel_buffer_minutes = travel_buffer_minutes
-    tenant.requires_recipes = requires_recipes and has_catering(selected_provider_types)
+    tenant.requires_recipes = requires_recipes and supports_recipes(
+        selected_provider_types
+    )
     tenant.security_deposit_amount = Decimal(str(security_deposit_amount))
     session.add(tenant)
     await session.commit()

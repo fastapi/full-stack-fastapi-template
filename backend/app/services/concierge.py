@@ -21,51 +21,18 @@ from app.schemas.concierge import (
 )
 from app.schemas.quotes import PublicQuoteIn, PublicQuoteOut, PublicSlot
 from app.services.availability import open_slots, upcoming_days
-from app.services.provider_types import has_capacity_provider_type, normalize_provider_types
+from app.services.provider_types import (
+    PROVIDER_TYPE_CONFIGS,
+    has_capacity_provider_type,
+    normalize_provider_types,
+)
 from app.services.quoting import landing_page, public_profile, submit_quote_for_tenant
 
 MASTER_CATALOG_ORG_ID = "master-catalog"
 _ALLOWED_SOURCES = {LeadSource.WHATSAPP_DIRECT, LeadSource.WHATSAPP_CONCIERGE}
 _KEYWORDS: dict[ProviderType, tuple[str, ...]] = {
-    ProviderType.EVENT_VENUE: (
-        "terraza",
-        "terrazas",
-        "salón",
-        "salones",
-        "jardín",
-        "jardines",
-        "hacienda",
-        "quinta",
-        "lugar para eventos",
-        "venue",
-    ),
-    ProviderType.DECORATION: ("decoración", "decoracion", "ambientación", "montaje"),
-    ProviderType.FURNITURE_RENTAL: (
-        "mobiliario",
-        "sillas",
-        "mesas",
-        "salas lounge",
-        "periqueras",
-        "carpas",
-        "toldos",
-    ),
-    ProviderType.AUDIO_LIGHTING: (
-        "audio",
-        "iluminación",
-        "iluminacion",
-        "dj",
-        "luz y sonido",
-        "pantallas",
-    ),
-    ProviderType.FLORAL_DESIGN: ("flores", "floristería", "arreglos florales"),
-    ProviderType.BAR_MIXOLOGY: (
-        "coctelería",
-        "barra libre",
-        "mixología",
-        "bartenders",
-    ),
-    ProviderType.PHOTO_VIDEO: ("fotografía", "foto", "video", "cabina"),
-    ProviderType.CATERING: ("catering", "banquete", "taquiza", "taquizas"),
+    ProviderType(code): config.concierge_keywords
+    for code, config in PROVIDER_TYPE_CONFIGS.items()
 }
 
 

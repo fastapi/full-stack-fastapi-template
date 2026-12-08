@@ -27,6 +27,23 @@ class ProviderType(StrEnum):
     FLORAL_DESIGN = "floral_design"
     BAR_MIXOLOGY = "bar_mixology"
     PHOTO_VIDEO = "photo_video"
+    RESTAURANT = "restaurant"
+
+
+class FulfillmentType(StrEnum):
+    DELIVERY = "delivery"
+    PICKUP = "pickup"
+    DINE_IN = "dine_in"
+
+
+class RestaurantOrderStatus(StrEnum):
+    NEW = "new"
+    ACCEPTED = "accepted"
+    PREPARING = "preparing"
+    READY = "ready"
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    DELIVERED = "delivered"
+    CANCELLED = "cancelled"
 
 
 class EquipmentCategory(StrEnum):

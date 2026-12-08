@@ -7,6 +7,7 @@ export type ProviderType =
   | "floral_design"
   | "bar_mixology"
   | "photo_video"
+  | "restaurant"
 
 export class ApiError extends Error {
   status: number

@@ -179,3 +179,39 @@ async def send_quote(
         {"page": created, "business_name": data.full_name},
         status_code=status.HTTP_201_CREATED,
     )
+
+
+@router.get("/c/{slug}/order/{public_token}")
+async def order_tracking(
+    request: Request, session: SessionDep, slug: str, public_token: UUID
+) -> Response:
+    from app.services import restaurant_orders
+    from app.services.restaurant_orders import status_label
+
+    try:
+        page = await quoting.landing_page(session, slug)
+        order = await restaurant_orders.get_public_order(session, public_token)
+    except HTTPException as exc:
+        return _error(request, exc)
+    if str(order.tracking_url).find(f"/c/{slug}/") < 0 and page.slug != slug:
+        return _error(
+            request,
+            HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No se encontró el pedido"),
+        )
+    return templates.TemplateResponse(
+        request,
+        "public/order_tracking.html",
+        {
+            "page": page,
+            "order": order,
+            "status_label": status_label(order.status),
+            "status_steps": [
+                ("new", "Recibido"),
+                ("accepted", "Aceptado"),
+                ("preparing", "En preparación"),
+                ("ready", "Listo"),
+                ("out_for_delivery", "En camino"),
+                ("delivered", "Entregado"),
+            ],
+        },
+    )

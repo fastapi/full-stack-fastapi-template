@@ -19,49 +19,53 @@ from app.services.tenants import allocate_unique_slug
 
 logger = logging.getLogger(__name__)
 
-SERVICE_CATEGORIES: tuple[tuple[str, str, str], ...] = (
-    ("BBQ", "bbq", "catering"),
-    ("Italiana", "italiana", "catering"),
-    ("Mariscos", "mariscos", "catering"),
-    ("Mexicana", "mexicana", "catering"),
-    ("Postres", "postres", "catering"),
-    ("Sushi", "sushi", "catering"),
-    ("Taquiza", "taquiza", "catering"),
-    ("Terraza al aire libre", "terraza-al-aire-libre", "event_venue"),
-    ("Salón cerrado", "salon-cerrado", "event_venue"),
-    ("Jardín de eventos", "jardin-de-eventos", "event_venue"),
-    ("Hacienda / Quinta", "hacienda-quinta", "event_venue"),
-    ("Rooftop", "rooftop", "event_venue"),
-    ("Decoración temática", "decoracion-tematica", "decoration"),
-    ("Ambientación de bodas", "ambientacion-de-bodas", "decoration"),
-    ("Backdrops y arcos", "backdrops-y-arcos", "decoration"),
-    ("Mesa de dulces / postres", "mesa-de-dulces-postres", "decoration"),
-    ("Globoflexia", "globoflexia", "decoration"),
-    ("Sillas y mesas", "sillas-y-mesas", "furniture_rental"),
-    ("Salas lounge", "salas-lounge", "furniture_rental"),
-    ("Periqueras", "periqueras", "furniture_rental"),
-    ("Carpas y toldos", "carpas-y-toldos", "furniture_rental"),
-    ("Mantelería y loza", "manteleria-y-loza", "furniture_rental"),
-    ("Audio e iluminación", "audio-e-iluminacion", "audio_lighting"),
-    ("DJ en vivo", "dj-en-vivo", "audio_lighting"),
-    ("Iluminación arquitectónica", "iluminacion-arquitectonica", "audio_lighting"),
-    ("Pantallas LED / Pista iluminada", "pantallas-led-pista-iluminada", "audio_lighting"),
-    ("Arreglos florales", "arreglos-florales", "floral_design"),
-    ("Centros de mesa", "centros-de-mesa", "floral_design"),
-    ("Ramos y boutonnieres", "ramos-y-boutonnieres", "floral_design"),
-    ("Instalaciones florales", "instalaciones-florales", "floral_design"),
+SERVICE_CATEGORIES: tuple[tuple[str, str, list[str]], ...] = (
+    ("BBQ", "bbq", ["catering", "restaurant"]),
+    ("Italiana", "italiana", ["catering", "restaurant"]),
+    ("Mariscos", "mariscos", ["catering", "restaurant"]),
+    ("Mexicana", "mexicana", ["catering", "restaurant"]),
+    ("Postres", "postres", ["catering", "restaurant"]),
+    ("Sushi", "sushi", ["catering", "restaurant"]),
+    ("Taquiza", "taquiza", ["catering", "restaurant"]),
+    ("Terraza al aire libre", "terraza-al-aire-libre", ["event_venue"]),
+    ("Salón cerrado", "salon-cerrado", ["event_venue"]),
+    ("Jardín de eventos", "jardin-de-eventos", ["event_venue"]),
+    ("Hacienda / Quinta", "hacienda-quinta", ["event_venue"]),
+    ("Rooftop", "rooftop", ["event_venue"]),
+    ("Decoración temática", "decoracion-tematica", ["decoration"]),
+    ("Ambientación de bodas", "ambientacion-de-bodas", ["decoration"]),
+    ("Backdrops y arcos", "backdrops-y-arcos", ["decoration"]),
+    ("Mesa de dulces / postres", "mesa-de-dulces-postres", ["decoration"]),
+    ("Globoflexia", "globoflexia", ["decoration"]),
+    ("Sillas y mesas", "sillas-y-mesas", ["furniture_rental"]),
+    ("Salas lounge", "salas-lounge", ["furniture_rental"]),
+    ("Periqueras", "periqueras", ["furniture_rental"]),
+    ("Carpas y toldos", "carpas-y-toldos", ["furniture_rental"]),
+    ("Mantelería y loza", "manteleria-y-loza", ["furniture_rental"]),
+    ("Audio e iluminación", "audio-e-iluminacion", ["audio_lighting"]),
+    ("DJ en vivo", "dj-en-vivo", ["audio_lighting"]),
+    ("Iluminación arquitectónica", "iluminacion-arquitectonica", ["audio_lighting"]),
+    (
+        "Pantallas LED / Pista iluminada",
+        "pantallas-led-pista-iluminada",
+        ["audio_lighting"],
+    ),
+    ("Arreglos florales", "arreglos-florales", ["floral_design"]),
+    ("Centros de mesa", "centros-de-mesa", ["floral_design"]),
+    ("Ramos y boutonnieres", "ramos-y-boutonnieres", ["floral_design"]),
+    ("Instalaciones florales", "instalaciones-florales", ["floral_design"]),
     (
         "Barra libre nacional/internacional",
         "barra-libre-nacional-internacional",
-        "bar_mixology",
+        ["bar_mixology"],
     ),
-    ("Mixología de autor", "mixologia-de-autor", "bar_mixology"),
-    ("Barra de café / carajillos", "barra-de-cafe-carajillos", "bar_mixology"),
-    ("Barras sin alcohol", "barras-sin-alcohol", "bar_mixology"),
-    ("Fotografía de evento", "fotografia-de-evento", "photo_video"),
-    ("Video cinematográfico", "video-cinematografico", "photo_video"),
-    ("Cabina fotográfica / 360°", "cabina-fotografica-360", "photo_video"),
-    ("Dron", "dron", "photo_video"),
+    ("Mixología de autor", "mixologia-de-autor", ["bar_mixology"]),
+    ("Barra de café / carajillos", "barra-de-cafe-carajillos", ["bar_mixology"]),
+    ("Barras sin alcohol", "barras-sin-alcohol", ["bar_mixology"]),
+    ("Fotografía de evento", "fotografia-de-evento", ["photo_video"]),
+    ("Video cinematográfico", "video-cinematografico", ["photo_video"]),
+    ("Cabina fotográfica / 360°", "cabina-fotografica-360", ["photo_video"]),
+    ("Dron", "dron", ["photo_video"]),
 )
 
 DEMO_ORG_ID = "mock-org"
@@ -71,15 +75,17 @@ MASTER_BUSINESS_NAME = "Catálogo maestro"
 
 async def seed() -> None:
     async with async_session_maker() as session:
-        for name, slug, provider_type in SERVICE_CATEGORIES:
+        for name, slug, provider_types in SERVICE_CATEGORIES:
             result = await session.exec(
                 select(ServiceCategory).where(ServiceCategory.slug == slug)
             )
             category = result.first()
+            primary = provider_types[0] if provider_types else "catering"
             if category:
                 category.name = name
                 category.icon = slug
-                category.provider_type = provider_type
+                category.provider_type = primary
+                category.provider_types = list(provider_types)
                 category.is_active = True
                 session.add(category)
             else:
@@ -88,7 +94,8 @@ async def seed() -> None:
                         name=name,
                         slug=slug,
                         icon=slug,
-                        provider_type=provider_type,
+                        provider_type=primary,
+                        provider_types=list(provider_types),
                         is_active=True,
                     )
                 )

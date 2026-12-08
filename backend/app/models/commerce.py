@@ -3,7 +3,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Column, Date, Integer, Time
+from sqlalchemy import Boolean, Column, Date, Integer, Time
 from sqlmodel import Field, SQLModel
 
 from app.models.columns import (
@@ -17,11 +17,13 @@ from app.models.columns import (
     uuid_pk,
 )
 from app.models.enums import (
+    FulfillmentType,
     LeadSource,
     OperationStatus,
     PaymentMethod,
     PaymentStatus,
     QuoteStatus,
+    RestaurantOrderStatus,
 )
 
 
@@ -167,6 +169,70 @@ class POSOrder(SQLModel, table=True):
     total_amount: Decimal = Field(sa_column=money_column())
     payment_method: PaymentMethod = Field(
         sa_column=enum_column(PaymentMethod, "payment_method")
+    )
+    created_at: datetime = Field(default_factory=utcnow, sa_column=created_at_column())
+
+
+class RestaurantOrder(SQLModel, table=True):
+    __tablename__ = "restaurant_order"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    order_number: str = Field(max_length=32, index=True)
+    public_token: uuid.UUID = Field(default_factory=uuid.uuid4, unique=True, index=True)
+    lead_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=fk("lead.id", nullable=True, ondelete="SET NULL"),
+    )
+    customer_name: str = Field(max_length=255)
+    customer_phone: str = Field(max_length=20)
+    fulfillment_type: FulfillmentType = Field(
+        sa_column=enum_column(FulfillmentType, "fulfillment_type")
+    )
+    delivery_zone_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=fk("delivery_zone.id", nullable=True, ondelete="SET NULL"),
+    )
+    delivery_address: str = Field(default="", max_length=500)
+    delivery_references: str = Field(default="", sa_column=text_column())
+    items_json: list[Any] = Field(
+        default_factory=list,
+        sa_column=jsonb_column("'[]'::jsonb"),
+    )
+    subtotal: Decimal = Field(sa_column=money_column())
+    delivery_fee: Decimal = Field(
+        default=Decimal("0.00"), sa_column=money_column(server_default="0")
+    )
+    tax_amount: Decimal = Field(
+        default=Decimal("0.00"), sa_column=money_column(server_default="0")
+    )
+    total_amount: Decimal = Field(sa_column=money_column())
+    payment_method: PaymentMethod = Field(
+        sa_column=enum_column(PaymentMethod, "payment_method")
+    )
+    payment_status: PaymentStatus = Field(
+        default=PaymentStatus.UNPAID,
+        sa_column=enum_column(
+            PaymentStatus,
+            "payment_status",
+            server_default=PaymentStatus.UNPAID.value,
+        ),
+    )
+    receipt_file_url: str | None = Field(default=None, max_length=2048)
+    status: RestaurantOrderStatus = Field(
+        default=RestaurantOrderStatus.NEW,
+        sa_column=enum_column(
+            RestaurantOrderStatus,
+            "restaurant_order_status",
+            server_default=RestaurantOrderStatus.NEW.value,
+        ),
+    )
+    customer_notes: str | None = Field(
+        default=None, sa_column=text_column(nullable=True)
+    )
+    inventory_settled: bool = Field(
+        default=False,
+        sa_column=Column(Boolean, nullable=False, server_default="false"),
     )
     created_at: datetime = Field(default_factory=utcnow, sa_column=created_at_column())
 

@@ -84,9 +84,14 @@ class LandingPage(BaseModel):
     provider_type: ProviderType = ProviderType.CATERING
     provider_types: list[str] = Field(default_factory=lambda: [ProviderType.CATERING.value])
     has_catering: bool = True
+    has_restaurant: bool = False
     has_capacity: bool = True
+    has_event_quote: bool = True
     requires_recipes: bool = True
     security_deposit_amount: Decimal = Decimal("0.00")
+    accepts_cash: bool = True
+    accepts_transfer: bool = True
+    transfer_instructions: str = ""
     min_guests: int
     max_guests: int
     service_duration_minutes: int = 120
@@ -145,7 +150,9 @@ class PublicProfile(BaseModel):
     provider_type: ProviderType = ProviderType.CATERING
     provider_types: list[str] = Field(default_factory=lambda: [ProviderType.CATERING.value])
     has_catering: bool = True
+    has_restaurant: bool = False
     has_capacity: bool = True
+    has_event_quote: bool = True
     requires_recipes: bool = True
     security_deposit_amount: Decimal = Decimal("0.00")
     categories: list[str]

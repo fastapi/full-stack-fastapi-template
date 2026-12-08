@@ -141,3 +141,90 @@ class ExtraCategory(SQLModel, table=True):
     category_id: uuid.UUID = Field(
         sa_column=fk("service_category.id", ondelete="CASCADE")
     )
+
+
+class MenuCategory(SQLModel, table=True):
+    __tablename__ = "menu_category"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    name: str = Field(max_length=255)
+    description: str = Field(default="", sa_column=text_column())
+    display_order: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    is_active: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
+    )
+
+
+class MenuItem(SQLModel, table=True):
+    __tablename__ = "menu_item"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    menu_category_id: uuid.UUID = Field(
+        sa_column=fk("menu_category.id", ondelete="CASCADE")
+    )
+    recipe_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=fk("recipe.id", nullable=True, ondelete="SET NULL"),
+    )
+    name: str = Field(max_length=255)
+    description: str = Field(default="", sa_column=text_column())
+    photo_url: str | None = Field(default=None, max_length=2048)
+    base_price: Decimal = Field(sa_column=money_column())
+    prep_time_minutes: int = Field(
+        default=15, sa_column=Column(Integer, nullable=False, server_default="15")
+    )
+    is_available: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
+    )
+    is_featured: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )
+    display_order: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+
+
+class MenuItemVariantGroup(SQLModel, table=True):
+    __tablename__ = "menu_item_variant_group"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    menu_item_id: uuid.UUID = Field(sa_column=fk("menu_item.id", ondelete="CASCADE"))
+    name: str = Field(max_length=255)
+    min_selections: int = Field(
+        default=1, sa_column=Column(Integer, nullable=False, server_default="1")
+    )
+    max_selections: int = Field(
+        default=1, sa_column=Column(Integer, nullable=False, server_default="1")
+    )
+    display_order: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+
+
+class MenuItemVariantOption(SQLModel, table=True):
+    __tablename__ = "menu_item_variant_option"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=uuid_pk())
+    tenant_id: uuid.UUID = Field(sa_column=fk("tenant.id"))
+    variant_group_id: uuid.UUID = Field(
+        sa_column=fk("menu_item_variant_group.id", ondelete="CASCADE")
+    )
+    name: str = Field(max_length=255)
+    price_delta: Decimal = Field(
+        default=Decimal("0.00"), sa_column=money_column(server_default="0")
+    )
+    recipe_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=fk("recipe.id", nullable=True, ondelete="SET NULL"),
+    )
+    is_available: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
+    )
+    display_order: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )

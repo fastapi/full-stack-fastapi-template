@@ -80,7 +80,11 @@ from app.services.cost_engine import (
 )
 from app.services.menu_catalog import list_extras, list_packages, quote_for_package
 from app.services.pdf_quote import QuoteDocument, render_quote_pdf
-from app.services.provider_types import has_capacity_provider_type, normalize_provider_types
+from app.services.provider_types import (
+    has_capacity_provider_type,
+    has_restaurant,
+    normalize_provider_types,
+)
 from app.services.schedule_catalog import (
     list_photos,
     list_slot_reads,
@@ -263,9 +267,14 @@ async def landing_page(session: AsyncSession, slug: str) -> LandingPage:
         provider_type=tenant.provider_type,
         provider_types=provider_types,
         has_catering=ProviderType.CATERING.value in provider_types,
+        has_restaurant=has_restaurant(provider_types),
         has_capacity=capacity_enabled,
+        has_event_quote=bool(packages),
         requires_recipes=tenant.requires_recipes,
         security_deposit_amount=tenant.security_deposit_amount,
+        accepts_cash=tenant.accepts_cash,
+        accepts_transfer=tenant.accepts_transfer,
+        transfer_instructions=tenant.transfer_instructions or "",
         min_guests=tenant.min_guests if capacity_enabled else 1,
         max_guests=tenant.max_guests if capacity_enabled else 1000,
         service_duration_minutes=tenant.service_duration_minutes,
@@ -284,7 +293,9 @@ def public_profile(page: LandingPage) -> PublicProfile:
         provider_type=page.provider_type,
         provider_types=page.provider_types,
         has_catering=page.has_catering,
+        has_restaurant=page.has_restaurant,
         has_capacity=page.has_capacity,
+        has_event_quote=page.has_event_quote,
         requires_recipes=page.requires_recipes,
         security_deposit_amount=page.security_deposit_amount,
         categories=[chip.name for chip in page.categories] + page.tags,

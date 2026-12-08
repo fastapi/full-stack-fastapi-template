@@ -1354,6 +1354,7 @@ type BusinessProfile = {
 
 const PROVIDER_TYPES: ProviderType[] = [
   "catering",
+  "restaurant",
   "event_venue",
   "decoration",
   "furniture_rental",
@@ -1368,8 +1369,10 @@ const CAPACITY_PROVIDER_TYPES = new Set<ProviderType>([
   "furniture_rental",
   "bar_mixology",
 ])
+const RECIPE_PROVIDER_TYPES = new Set<ProviderType>(["catering", "restaurant"])
 const CATEGORY_BY_PROVIDER: Record<ProviderType, string[]> = {
   catering: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
+  restaurant: ["BBQ", "Italiana", "Mariscos", "Mexicana", "Postres", "Sushi", "Taquiza"],
   event_venue: ["Terraza al aire libre", "Salón cerrado", "Jardín de eventos", "Hacienda / Quinta", "Rooftop"],
   decoration: ["Decoración temática", "Ambientación de bodas", "Backdrops y arcos", "Mesa de dulces / postres", "Globoflexia"],
   furniture_rental: ["Sillas y mesas", "Salas lounge", "Periqueras", "Carpas y toldos", "Mantelería y loza"],
@@ -1492,6 +1495,8 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
     switch (value) {
       case "catering":
         return "Catering y Banquetes"
+      case "restaurant":
+        return "Restaurantes y Dark Kitchens"
       case "event_venue":
         return "Terrazas y Salones de Eventos"
       case "decoration":
@@ -1506,6 +1511,8 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
         return "Barras y Coctelería"
       case "photo_video":
         return "Fotografía y Video"
+      default:
+        return value
     }
   }
 
@@ -1515,7 +1522,7 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
   }
 
   const selectedProviderTypes = form?.provider_types ?? ["catering"]
-  const hasCatering = selectedProviderTypes.includes("catering")
+  const hasRecipes = selectedProviderTypes.some((item) => RECIPE_PROVIDER_TYPES.has(item))
   const hasCapacity = selectedProviderTypes.some((item) => CAPACITY_PROVIDER_TYPES.has(item))
   const availableCategories = Array.from(
     new Set(selectedProviderTypes.flatMap((item) => CATEGORY_BY_PROVIDER[item] ?? [])),
@@ -1539,7 +1546,7 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
           service_duration_minutes: Number(form.service_duration_minutes),
           travel_buffer_minutes: Number(form.travel_buffer_minutes),
           provider_types: form.provider_types,
-          requires_recipes: hasCatering ? form.requires_recipes : false,
+          requires_recipes: hasRecipes ? form.requires_recipes : false,
           security_deposit_amount: Number(form.security_deposit_amount ?? 0),
           category_tags: form.category_tags.filter((item) => availableCategories.includes(item)),
         }),
@@ -1654,7 +1661,9 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
                       new Set(provider_types.flatMap((key) => CATEGORY_BY_PROVIDER[key] ?? [])).has(item),
                     ),
                   )
-                  if (!provider_types.includes("catering")) update("requires_recipes", false)
+                  if (!provider_types.some((item) => RECIPE_PROVIDER_TYPES.has(item))) {
+                    update("requires_recipes", false)
+                  }
                 }}
               >
                 {PROVIDER_TYPES.map((item) => (
@@ -1685,7 +1694,7 @@ export function SettingsPage({ name, email, billing }: { name?: string; email?: 
                 ))}
               </div>
             </FormRow>
-            {hasCatering ? (
+            {hasRecipes ? (
             <FormRow label="Recetas e insumos">
               <Switch isSelected={form.requires_recipes} onValueChange={(value) => update("requires_recipes", value)}>
                 Mostrar módulos gastronómicos

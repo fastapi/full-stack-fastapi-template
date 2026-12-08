@@ -31,21 +31,39 @@ type Item = { to: string; label: string; icon: ReactNode }
 
 function navGroups(providerTypes: string[], requiresRecipes: boolean): { title: string; items: Item[] }[] {
   const hasCatering = providerTypes.includes("catering")
+  const hasRestaurant = providerTypes.includes("restaurant")
   const venue = providerTypes.includes("event_venue")
   const catalogTitle = venue ? "Renta y Paquetes" : "Catálogo y Paquetes"
   const packageLabel = venue ? "Paquetes de renta" : "Paquetes y servicios"
   const extrasLabel = venue ? "Servicios adicionales" : "Adicionales / Extras"
   const resourcesLabel = venue ? "Mobiliario e instalaciones" : "Inventario y equipo"
+  const operationItems: Item[] = [
+    { to: "/calendario", label: "Calendario", icon: <Calendar width={18} height={18} /> },
+    { to: "/reservations", label: "Reservaciones", icon: <ListUl width={18} height={18} /> },
+    { to: "/quotes", label: "Cotizaciones", icon: <FileText width={18} height={18} /> },
+    ...(hasRestaurant
+      ? [{ to: "/orders", label: "Pedidos en Vivo", icon: <ShoppingBag width={18} height={18} /> }]
+      : []),
+    { to: "/pos", label: "Punto de Venta (POS)", icon: <ShoppingBag width={18} height={18} /> },
+  ]
   return [
     {
       title: "Operación",
-      items: [
-        { to: "/calendario", label: "Calendario", icon: <Calendar width={18} height={18} /> },
-        { to: "/reservations", label: "Reservaciones", icon: <ListUl width={18} height={18} /> },
-        { to: "/quotes", label: "Cotizaciones", icon: <FileText width={18} height={18} /> },
-        { to: "/pos", label: "Punto de Venta (POS)", icon: <ShoppingBag width={18} height={18} /> },
-      ],
+      items: operationItems,
     },
+    ...(hasRestaurant
+      ? [
+          {
+            title: "Menú y Carta",
+            items: [
+              { to: "/menu-catalog", label: "Carta y Variantes", icon: <Cup width={18} height={18} /> },
+              ...(requiresRecipes
+                ? [{ to: "/menu/recipes", label: "Recetas y Costeo", icon: <Cup width={18} height={18} /> }]
+                : []),
+            ],
+          },
+        ]
+      : []),
     hasCatering
       ? {
           title: "Menú y Costos",
@@ -57,6 +75,13 @@ function navGroups(providerTypes: string[], requiresRecipes: boolean): { title: 
             { to: "/menu/categories", label: "Categorías", icon: <Tag width={18} height={18} /> },
           ],
         }
+      : hasRestaurant
+        ? {
+            title: "Recursos del menú",
+            items: [
+              { to: "/ingredients", label: "Insumos", icon: <ListUl width={18} height={18} /> },
+            ],
+          }
       : {
           title: catalogTitle,
           items: [

@@ -10,7 +10,14 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import settings
-from app.models import Lead, NotificationDispatch, Quote, Reservation, Tenant
+from app.models import (
+    Lead,
+    NotificationDispatch,
+    Quote,
+    Reservation,
+    RestaurantOrder,
+    Tenant,
+)
 from app.schemas.quotes import NotificationRead
 from app.services.nuna_notifier import dispatch_whatsapp_flow, normalize_phone
 
@@ -98,6 +105,54 @@ async def notify_quote_created(
         tenant.id,
         "quote",
         quote.id,
+    )
+
+
+async def notify_restaurant_order_created(
+    tasks: BackgroundTasks | None,
+    session: AsyncSession,
+    tenant: Tenant,
+    order: RestaurantOrder,
+) -> None:
+    params = _order_params(tenant, order)
+    await _send(
+        session,
+        tasks,
+        102,
+        order.customer_phone,
+        params,
+        tenant.id,
+        "order",
+        order.id,
+    )
+    await _send(
+        session,
+        tasks,
+        103,
+        tenant.whatsapp_phone,
+        _picked(params, _STORE_QUOTE),
+        tenant.id,
+        "order",
+        order.id,
+    )
+
+
+async def notify_restaurant_order_status(
+    tasks: BackgroundTasks | None,
+    session: AsyncSession,
+    tenant: Tenant,
+    order: RestaurantOrder,
+) -> None:
+    params = _order_params(tenant, order)
+    await _send(
+        session,
+        tasks,
+        104,
+        order.customer_phone,
+        params,
+        tenant.id,
+        "order",
+        order.id,
     )
 
 
@@ -307,6 +362,41 @@ def _reservation_params(
     params["deposit"] = formatted_deposit
     params["balance"] = formatted_balance
     return params
+
+
+def _order_params(tenant: Tenant, order: RestaurantOrder) -> dict[str, str]:
+    from app.services.quoting import money_text
+    from app.services.restaurant_orders import status_label
+
+    items = order.items_json or []
+    names = [str(item.get("name") or "Platillo") for item in items[:3]]
+    summary = ", ".join(names) if names else "Pedido"
+    if len(items) > 3:
+        summary = f"{summary} +{len(items) - 3}"
+    client_name = (order.customer_name or "").strip() or "Cliente"
+    store_name = (tenant.business_name or "").strip() or "Tienda"
+    formatted_total = money_text(order.total_amount)
+    folio = order.order_number or str(order.public_token)[:8].upper()
+    tracking = (
+        f"{settings.IBISTRO_PUBLIC_BASE_URL.rstrip('/')}/c/{tenant.slug}/order/{order.public_token}"
+    )
+    return {
+        "client_name": client_name,
+        "store_name": store_name,
+        "client_phone": normalize_phone(order.customer_phone) or "N/D",
+        "quote_folio": folio,
+        "reservation_folio": folio,
+        "event_date": order.created_at.date().isoformat() if order.created_at else "",
+        "start_time": status_label(order.status),
+        "time_range": status_label(order.status),
+        "schedule": status_label(order.status),
+        "guests": str(sum(int(item.get("quantity") or 0) for item in items) or 1),
+        "package_summary": summary,
+        "package_name": summary,
+        "formatted_total": formatted_total,
+        "total": formatted_total,
+        "tracking_url": tracking,
+    }
 
 
 def _package_label(quote: Quote, fallback: str) -> str:

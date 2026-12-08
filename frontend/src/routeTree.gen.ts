@@ -16,6 +16,8 @@ import { Route as LayoutCalendarioRouteImport } from './routes/_layout/calendari
 import { Route as LayoutEquipmentRouteImport } from './routes/_layout/equipment'
 import { Route as LayoutIngredientsRouteImport } from './routes/_layout/ingredients'
 import { Route as LayoutMenuRouteImport } from './routes/_layout/menu'
+import { Route as LayoutMenuCatalogRouteImport } from './routes/_layout/menu-catalog'
+import { Route as LayoutOrdersRouteImport } from './routes/_layout/orders'
 import { Route as LayoutPosRouteImport } from './routes/_layout/pos'
 import { Route as LayoutQuotesRouteImport } from './routes/_layout/quotes'
 import { Route as LayoutReportsRouteImport } from './routes/_layout/reports'
@@ -81,6 +83,16 @@ const LayoutIngredientsRoute = LayoutIngredientsRouteImport.update({
 const LayoutMenuRoute = LayoutMenuRouteImport.update({
   id: '/menu',
   path: '/menu',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutMenuCatalogRoute = LayoutMenuCatalogRouteImport.update({
+  id: '/menu-catalog',
+  path: '/menu-catalog',
+  getParentRoute: () => LayoutRoute,
+} as any)
+const LayoutOrdersRoute = LayoutOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
   getParentRoute: () => LayoutRoute,
 } as any)
 const LayoutPosRoute = LayoutPosRouteImport.update({
@@ -257,6 +269,8 @@ export interface FileRoutesByFullPath {
   '/equipment': typeof LayoutEquipmentRouteWithChildren
   '/ingredients': typeof LayoutIngredientsRouteWithChildren
   '/menu': typeof LayoutMenuRouteWithChildren
+  '/menu-catalog': typeof LayoutMenuCatalogRoute
+  '/orders': typeof LayoutOrdersRoute
   '/pos': typeof LayoutPosRoute
   '/quotes': typeof LayoutQuotesRouteWithChildren
   '/reports': typeof LayoutReportsRoute
@@ -293,6 +307,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/calendario': typeof LayoutCalendarioRoute
+  '/menu-catalog': typeof LayoutMenuCatalogRoute
+  '/orders': typeof LayoutOrdersRoute
   '/pos': typeof LayoutPosRoute
   '/reports': typeof LayoutReportsRoute
   '/settings': typeof LayoutSettingsRoute
@@ -328,6 +344,8 @@ export interface FileRoutesById {
   '/_layout/equipment': typeof LayoutEquipmentRouteWithChildren
   '/_layout/ingredients': typeof LayoutIngredientsRouteWithChildren
   '/_layout/menu': typeof LayoutMenuRouteWithChildren
+  '/_layout/menu-catalog': typeof LayoutMenuCatalogRoute
+  '/_layout/orders': typeof LayoutOrdersRoute
   '/_layout/pos': typeof LayoutPosRoute
   '/_layout/quotes': typeof LayoutQuotesRouteWithChildren
   '/_layout/reports': typeof LayoutReportsRoute
@@ -371,6 +389,8 @@ export interface FileRouteTypes {
     | '/equipment'
     | '/ingredients'
     | '/menu'
+    | '/menu-catalog'
+    | '/orders'
     | '/pos'
     | '/quotes'
     | '/reports'
@@ -407,6 +427,8 @@ export interface FileRouteTypes {
   to:
     | '/onboarding'
     | '/calendario'
+    | '/menu-catalog'
+    | '/orders'
     | '/pos'
     | '/reports'
     | '/settings'
@@ -441,6 +463,8 @@ export interface FileRouteTypes {
     | '/_layout/equipment'
     | '/_layout/ingredients'
     | '/_layout/menu'
+    | '/_layout/menu-catalog'
+    | '/_layout/orders'
     | '/_layout/pos'
     | '/_layout/quotes'
     | '/_layout/reports'
@@ -530,6 +554,20 @@ declare module '@tanstack/react-router' {
       path: '/menu'
       fullPath: '/menu'
       preLoaderRoute: typeof LayoutMenuRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/menu-catalog': {
+      id: '/_layout/menu-catalog'
+      path: '/menu-catalog'
+      fullPath: '/menu-catalog'
+      preLoaderRoute: typeof LayoutMenuCatalogRouteImport
+      parentRoute: typeof LayoutRoute
+    }
+    '/_layout/orders': {
+      id: '/_layout/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof LayoutOrdersRouteImport
       parentRoute: typeof LayoutRoute
     }
     '/_layout/pos': {
@@ -908,6 +946,8 @@ interface LayoutRouteChildren {
   LayoutEquipmentRoute: typeof LayoutEquipmentRouteWithChildren
   LayoutIngredientsRoute: typeof LayoutIngredientsRouteWithChildren
   LayoutMenuRoute: typeof LayoutMenuRouteWithChildren
+  LayoutMenuCatalogRoute: typeof LayoutMenuCatalogRoute
+  LayoutOrdersRoute: typeof LayoutOrdersRoute
   LayoutPosRoute: typeof LayoutPosRoute
   LayoutQuotesRoute: typeof LayoutQuotesRouteWithChildren
   LayoutReportsRoute: typeof LayoutReportsRoute
@@ -923,6 +963,8 @@ const LayoutRouteChildren: LayoutRouteChildren = {
   LayoutEquipmentRoute: LayoutEquipmentRouteWithChildren,
   LayoutIngredientsRoute: LayoutIngredientsRouteWithChildren,
   LayoutMenuRoute: LayoutMenuRouteWithChildren,
+  LayoutMenuCatalogRoute: LayoutMenuCatalogRoute,
+  LayoutOrdersRoute: LayoutOrdersRoute,
   LayoutPosRoute: LayoutPosRoute,
   LayoutQuotesRoute: LayoutQuotesRouteWithChildren,
   LayoutReportsRoute: LayoutReportsRoute,

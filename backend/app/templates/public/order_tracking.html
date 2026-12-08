@@ -1,0 +1,128 @@
+{% extends "public/layout.html" %}
+{% block title %}Pedido {{ order.order_number }} · {{ page.business_name }}{% endblock %}
+{% block content %}
+<article class="mx-auto max-w-xl space-y-6" x-data="orderTrack({ token: {{ order.public_token | tojson }}, status: {{ order.status.value | tojson }}, paymentMethod: {{ order.payment_method.value | tojson }}, receiptUrl: {{ (order.receipt_file_url or '') | tojson }} })">
+  <header class="card rounded-2xl border border-zinc-800/80 p-6 text-center">
+    {% if page.logo_url %}
+    <img class="mx-auto mb-3 h-16 w-16 rounded-xl object-cover" src="{{ page.logo_url }}" alt="{{ page.business_name }}">
+    {% endif %}
+    <p class="text-sm text-zinc-400">{{ page.business_name }}</p>
+    <h1 class="mt-1 text-2xl font-bold text-white">Pedido {{ order.order_number }}</h1>
+    <p class="mt-2 text-base font-semibold text-[#FACC15]" x-text="label"></p>
+  </header>
+
+  <section class="card space-y-4 rounded-2xl border border-zinc-800/80 p-6">
+    <h2 class="text-lg font-semibold text-white">Estatus</h2>
+    <ol class="space-y-3">
+      {% for code, title in status_steps %}
+      <li class="flex items-center gap-3">
+        <span class="grid h-8 w-8 place-items-center rounded-full border text-sm font-semibold"
+          :class="isReached({{ code | tojson }}) ? 'border-[#FACC15] bg-[#FACC15] text-[#060604]' : 'border-zinc-700 text-zinc-500'">{{ loop.index }}</span>
+        <span :class="isReached({{ code | tojson }}) ? 'text-white' : 'text-zinc-500'">{{ title }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="card space-y-3 rounded-2xl border border-zinc-800/80 p-6">
+    <h2 class="text-lg font-semibold text-white">Detalle</h2>
+    {% for item in order.items_json %}
+    <div class="rounded-xl border border-zinc-800 p-3">
+      <p class="font-semibold text-white">{{ item.quantity }}× {{ item.name }}</p>
+      {% for variant in item.variants or [] %}
+      <p class="text-xs text-zinc-400">{{ variant.group_name }}: {{ variant.option_name }}</p>
+      {% endfor %}
+      {% if item.notes %}<p class="text-xs text-zinc-500">Nota: {{ item.notes }}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="flex justify-between text-sm text-zinc-300"><span>Subtotal</span><span class="tabular-nums">{{ order.subtotal }}</span></div>
+    {% if order.delivery_fee > 0 %}
+    <div class="flex justify-between text-sm text-zinc-300"><span>Envío</span><span class="tabular-nums">{{ order.delivery_fee }}</span></div>
+    {% endif %}
+    {% if order.tax_amount > 0 %}
+    <div class="flex justify-between text-sm text-zinc-300"><span>IVA</span><span class="tabular-nums">{{ order.tax_amount }}</span></div>
+    {% endif %}
+    <div class="flex justify-between font-semibold text-white"><span>Total</span><span class="tabular-nums text-[#FACC15]">{{ order.total_amount }}</span></div>
+    <p class="text-sm text-zinc-400">
+      {% if order.fulfillment_type.value == 'delivery' %}
+      Entrega a domicilio{% if order.delivery_address %}: {{ order.delivery_address }}{% endif %}
+      {% else %}
+      Recoger en sucursal
+      {% endif %}
+    </p>
+  </section>
+
+  <section class="card space-y-3 rounded-2xl border border-zinc-800/80 p-6" x-show="paymentMethod === 'TRANSFER'">
+    <h2 class="text-lg font-semibold text-white">Comprobante SPEI</h2>
+    {% if page.transfer_instructions %}
+    <p class="whitespace-pre-wrap text-sm text-zinc-300">{{ page.transfer_instructions }}</p>
+    {% endif %}
+    <template x-if="receiptUrl">
+      <p class="text-sm text-[#7AC017]">Comprobante recibido.</p>
+    </template>
+    <label class="block text-sm text-zinc-300">
+      Subir comprobante
+      <input class="mt-2 block w-full text-sm" type="file" accept="image/*,.pdf" @change="upload($event)">
+    </label>
+    <p class="text-sm text-[#D7376E]" x-show="error" x-text="error"></p>
+  </section>
+
+  <p class="text-center text-sm text-zinc-500">Se actualiza automáticamente cada 20 segundos.</p>
+</article>
+<script>
+  function orderTrack(config) {
+    const order = ["new", "accepted", "preparing", "ready", "out_for_delivery", "delivered"]
+    const labels = {
+      new: "Recibido",
+      accepted: "Aceptado",
+      preparing: "En preparación",
+      ready: "Listo",
+      out_for_delivery: "En camino",
+      delivered: "Entregado",
+      cancelled: "Cancelado",
+    }
+    return {
+      token: config.token,
+      status: config.status,
+      paymentMethod: config.paymentMethod,
+      receiptUrl: config.receiptUrl || "",
+      error: "",
+      get label() { return labels[this.status] || this.status },
+      isReached(code) {
+        if (this.status === "cancelled") return false
+        return order.indexOf(this.status) >= order.indexOf(code)
+      },
+      async refresh() {
+        try {
+          const response = await fetch("/api/v1/public/orders/" + this.token)
+          if (!response.ok) return
+          const data = await response.json()
+          this.status = data.status
+          this.receiptUrl = data.receipt_file_url || this.receiptUrl
+        } catch (_) {}
+      },
+      async upload(event) {
+        const file = event.target.files && event.target.files[0]
+        if (!file) return
+        this.error = ""
+        const body = new FormData()
+        body.append("receipt", file)
+        try {
+          const response = await fetch("/api/v1/public/orders/" + this.token + "/receipt", {
+            method: "POST",
+            body,
+          })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo subir")
+          this.receiptUrl = data.receipt_file_url || "ok"
+        } catch (err) {
+          this.error = err.message || "No se pudo subir el comprobante"
+        }
+      },
+      init() {
+        setInterval(() => this.refresh(), 20000)
+      },
+    }
+  }
+</script>
+{% endblock %}

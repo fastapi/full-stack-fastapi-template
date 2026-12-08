@@ -9,6 +9,8 @@ type ListRoute =
   | "/menu/recipes"
   | "/menu/packages"
   | "/menu/extras"
+  | "/menu-catalog"
+  | "/orders"
   | "/warehouses"
   | "/ingredients"
   | "/suppliers"
