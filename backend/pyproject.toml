@@ -12,8 +12,8 @@ dependencies = [
     "jinja2<4.0.0,>=3.1.4",
     "alembic>=1.19.1,<2.0.0",
     "httpx<1.0.0,>=0.25.1",
-    "psycopg[binary]>=3.3.6,<4.0.0",
-    "sqlmodel>=0.0.46,<1.0.0",
+    "sqlalchemy[asyncio]>=2.0.40,<3.0.0",
+    "asyncpg>=0.30.0,<1.0.0",
     "pydantic-settings<3.0.0,>=2.2.1",
     "sentry-sdk[fastapi]>=2.70.0,<3.0.0",
     "pyjwt>=2.15.0,<3.0.0",
@@ -23,6 +23,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest<10.0.0,>=7.4.3",
+    "pytest-asyncio>=1.0.0,<2.0.0",
     "mypy<3.0.0,>=1.8.0",
     "ty>=0.0.25",
     "ruff<1.0.0,>=0.16.0",
@@ -32,6 +33,11 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
 
 [tool.mypy]
 strict = true

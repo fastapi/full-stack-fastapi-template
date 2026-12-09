@@ -32,11 +32,11 @@ class Settings(BaseSettings):
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
-    def _use_psycopg_driver(cls, value: str | PostgresDsn) -> str:
+    def _use_asyncpg_driver(cls, value: str | PostgresDsn) -> str:
         database_url = str(value)
-        for scheme in ("postgres://", "postgresql://"):
+        for scheme in ("postgres://", "postgresql://", "postgresql+psycopg://"):
             if database_url.startswith(scheme):
-                return database_url.replace(scheme, "postgresql+psycopg://", 1)
+                return database_url.replace(scheme, "postgresql+asyncpg://", 1)
         return database_url
 
     SMTP_TLS: bool = True
