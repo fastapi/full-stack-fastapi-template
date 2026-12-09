@@ -20,7 +20,15 @@ jobs:
           script: |
             const botAllowlist = new Set(['dependabot[bot]']);
             const orgAuthorAssociations = new Set(['MEMBER', 'OWNER']);
-            const dependencyFiles = new Set(['pyproject.toml', 'uv.lock']);
+            const dependencyFiles = new Set([
+              'pyproject.toml',
+              'backend/pyproject.toml',
+              'uv.lock',
+              'package.json',
+              'frontend/package.json',
+              'packages/react-email/package.json',
+              'bun.lock',
+            ]);
 
             const pullRequests = await github.paginate(github.rest.pulls.list, {
               owner: context.repo.owner,
@@ -62,7 +70,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: pr.number,
-                body: `This PR modifies dependency files (\`pyproject.toml\` or \`uv.lock\`), which is restricted to members of the **${context.repo.owner}** organization on GitHub.\n\nIf you need a dependency change, please [open a discussion](https://github.com/${context.repo.owner}/${context.repo.repo}/discussions/new) describing what you need and why.\n\nClosing this PR automatically.`
+                body: `This PR modifies dependency files, which is restricted to members of the **${context.repo.owner}** organization on GitHub.\n\nIf you need a dependency change, please [open a discussion](https://github.com/${context.repo.owner}/${context.repo.repo}/discussions/new) describing what you need and why.\n\nClosing this PR automatically.`
               });
 
               await github.rest.pulls.update({
