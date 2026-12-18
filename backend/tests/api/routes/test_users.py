@@ -198,6 +198,82 @@ def test_retrieve_users(
         assert "email" in item
 
 
+def test_retrieve_users_pagination(
+    client: TestClient, superuser_token_headers: dict[str, str], db: Session
+) -> None:
+    for _ in range(3):
+        user_in = UserCreate(email=random_email(), password=random_lower_string())
+        crud.create_user(session=db, user_create=user_in)
+
+    r = client.get(
+        f"{settings.API_V1_STR}/users/?skip=1&limit=2",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 200
+    content = r.json()
+    assert len(content["data"]) == 2
+    assert content["count"] >= 3
+
+
+def test_retrieve_users_zero_pagination(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/users/?skip=0&limit=0",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 200
+    content = r.json()
+    assert content["data"] == []
+    assert content["count"] >= 1
+
+
+def test_retrieve_users_negative_skip(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/users/?skip=-1",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 422
+
+
+def test_retrieve_users_negative_limit(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/users/?limit=-1",
+        headers=superuser_token_headers,
+    )
+    assert r.status_code == 422
+
+
+def test_retrieve_users_non_integer_pagination(
+    client: TestClient, superuser_token_headers: dict[str, str]
+) -> None:
+    r_skip = client.get(
+        f"{settings.API_V1_STR}/users/?skip=abc",
+        headers=superuser_token_headers,
+    )
+    assert r_skip.status_code == 422
+
+    r_limit = client.get(
+        f"{settings.API_V1_STR}/users/?limit=abc",
+        headers=superuser_token_headers,
+    )
+    assert r_limit.status_code == 422
+
+
+def test_retrieve_users_normal_user_forbidden(
+    client: TestClient, normal_user_token_headers: dict[str, str]
+) -> None:
+    r = client.get(
+        f"{settings.API_V1_STR}/users/",
+        headers=normal_user_token_headers,
+    )
+    assert r.status_code == 403
+
+
 def test_update_user_me(
     client: TestClient, normal_user_token_headers: dict[str, str], db: Session
 ) -> None:
