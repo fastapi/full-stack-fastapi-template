@@ -22,6 +22,7 @@
 
 ### Internal
 
+* 🔨 Get rid of `pull_request_target` trigger in GH workflows. PR [#2554](https://github.com/fastapi/full-stack-fastapi-template/pull/2554) by [@YuriiMotov](https://github.com/YuriiMotov).
 * 🔧 Publish coverage reports with Artifact Viewer. PR [#2545](https://github.com/fastapi/full-stack-fastapi-template/pull/2545) by [@tiangolo](https://github.com/tiangolo).
 * ⬆️ Bump Python dependencies. PR [#2544](https://github.com/fastapi/full-stack-fastapi-template/pull/2544) by [@YuriiMotov](https://github.com/YuriiMotov).
 * ⬆ Bump the npm-packages group across 1 directory with 19 updates. PR [#2541](https://github.com/fastapi/full-stack-fastapi-template/pull/2541) by [@dependabot[bot]](https://github.com/apps/dependabot).
