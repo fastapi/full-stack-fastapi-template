@@ -601,16 +601,16 @@ standard = [
 
 [[package]]
 name = "fastapi-cli"
-version = "0.0.32"
+version = "0.0.35"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "rich-toolkit" },
     { name = "typer" },
     { name = "uvicorn", extra = ["standard"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/33/eb/3b534c6f8e157f9ddbf2a153512307c886cad0b258739c200dd8ff8c4452/fastapi_cli-0.0.32.tar.gz", hash = "sha256:38024d2345275e1b37ce8848727a580d84901b570e96b3256d9d36a9a5039424", size = 26636, upload-time = "2026-07-16T12:16:58.678Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/dd/54/19adc3d5e35e68fa1c34cd9e3811fb71700dbb822b57904ed66f7a7a0549/fastapi_cli-0.0.35.tar.gz", hash = "sha256:81bf6e05d796e2ba5d8fde405d2f38b335cf302946d69c63a545530d74cbbfeb", size = 26976, upload-time = "2026-12-21T21:42:47.887Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d5/53/56ae5ae17bb0a5d89d1d31e5320eb1865553ebbfbde91cdc4c221245f2a8/fastapi_cli-0.0.32-py3-none-any.whl", hash = "sha256:8dcc286fa32f01bbd3f65dd09cfd5a2540ed5f2230b77db7fd30978d6165f3c4", size = 14670, upload-time = "2026-07-16T12:16:57.297Z" },
+    { url = "https://files.pythonhosted.org/packages/48/b6/a3991e2a7ca57d23f0652b9d52f5462360e4f88c429d66d4bbee8ad6dbe4/fastapi_cli-0.0.35-py3-none-any.whl", hash = "sha256:612ad1d25e28c427ab6c9e74bc00093a5969c3edb6a0d60839b0ad8713146fae", size = 14663, upload-time = "2026-12-21T21:42:47.132Z" },
 ]
 
 [package.optional-dependencies]
