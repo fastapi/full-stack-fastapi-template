@@ -74,6 +74,13 @@ repos:
         files: ^release-notes\.md$
         pass_filenames: false
 
+      - id: sync-playwright-version
+        name: Sync Playwright Docker image version
+        entry: uv run python scripts/update_playwright_version.py
+        language: unsupported
+        files: ^frontend/(package\.json|Dockerfile\.playwright)$|^scripts/update_playwright_version\.py$
+        pass_filenames: false
+
       - id: zizmor
         name: zizmor
         language: python
