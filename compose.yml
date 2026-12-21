@@ -63,6 +63,8 @@ services:
       EMAILS_FROM_EMAIL: ${EMAILS_FROM_EMAIL}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Variable not set}@db:5432/app
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # Keep idle connections open longer than Traefik's 90-second timeout.
+      FASTAPI_TIMEOUT_KEEP_ALIVE: ${FASTAPI_TIMEOUT_KEEP_ALIVE:-100}
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/utils/health-check/"]
