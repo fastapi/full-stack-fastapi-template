@@ -1,7 +1,7 @@
 services:
 
   proxy:
-    image: traefik:v3.7
+    image: traefik:v3.8
     volumes:
       # Add Docker as a mounted volume, so that Traefik can read the labels of other services
       - /var/run/docker.sock:/var/run/docker.sock:ro
@@ -18,7 +18,7 @@ services:
       - --log
 
   db:
-    image: postgres:18
+    image: postgres:19
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
       interval: 10s

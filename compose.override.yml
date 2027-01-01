@@ -1,7 +1,7 @@
 services:
 
   proxy:
-    image: traefik:v3.7
+    image: traefik:v3.8
     ports:
       - "80:80"
       - "8090:8080"
